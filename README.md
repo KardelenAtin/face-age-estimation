@@ -7,9 +7,6 @@ Studiengang Data Science, AI und Intelligente Systeme (DAISY).
 
 **Autorinnen:** Vipusiny Vijayakumar, Kardelen Atin
 
-> **Status:** in Entwicklung. Die Abschnitte unten beschreiben den geplanten Stand.
-> Punkte in `[eckigen Klammern]` werden ergänzt, sobald der Code steht.
-
 ---
 
 ## Worum geht es?
