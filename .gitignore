@@ -9,6 +9,7 @@ data/
 models/*.pt
 models/*.pth
 models/*.onnx
+models/*.tflite
 *.ckpt
 
 # Geheimnisse: niemals committen

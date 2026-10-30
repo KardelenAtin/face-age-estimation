@@ -1,52 +1,60 @@
 """Erster Test: Webcam-Bild anzeigen und Gesichter markieren.
 
 Beenden mit der Taste q.
-Nutzt MediaPipe, falls installiert, sonst den einfachen OpenCV-Gesichtsdetektor.
+Nutzt den MediaPipe-Gesichtsdetektor (Tasks-API). Das Modell wird beim ersten
+Start nach models/ heruntergeladen.
 """
+import urllib.request
+from pathlib import Path
+
 import cv2
+import mediapipe as mp
+from mediapipe.tasks.python import BaseOptions, vision
+
+MODEL_URL = (
+    "https://storage.googleapis.com/mediapipe-models/face_detector/"
+    "blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
+)
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "blaze_face_short_range.tflite"
+
+
+def ensure_model():
+    """Lädt das Modell beim ersten Start herunter und gibt den Pfad zurück."""
+    if not MODEL_PATH.exists():
+        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Lade Modell herunter: {MODEL_URL}")
+        tmp = MODEL_PATH.with_suffix(".tmp")  # erst temporär, damit kein halber Download bleibt
+        urllib.request.urlretrieve(MODEL_URL, tmp)
+        tmp.replace(MODEL_PATH)
+    return MODEL_PATH
 
 
 def make_detector():
     """Gibt (detect_funktion, name) zurück.
     detect(frame) liefert eine Liste von Boxen (x, y, breite, hoehe) in Pixeln."""
-    try:
-        import mediapipe as mp
-
-        if hasattr(mp, "solutions"):
-            det = mp.solutions.face_detection.FaceDetection(
-                model_selection=0, min_detection_confidence=0.5
-            )
-
-            def detect(frame_bgr):
-                # MediaPipe erwartet RGB, OpenCV liefert BGR
-                rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                result = det.process(rgb)
-                boxes = []
-                if result.detections:
-                    h, w = frame_bgr.shape[:2]
-                    for d in result.detections:
-                        b = d.location_data.relative_bounding_box  # Werte 0..1
-                        boxes.append(
-                            (int(b.xmin * w), int(b.ymin * h),
-                             int(b.width * w), int(b.height * h))
-                        )
-                return boxes
-
-            return detect, "MediaPipe"
-    except ImportError:
-        pass
-
-    # Fallback ohne MediaPipe: klassischer Detektor, der in OpenCV mitgeliefert wird
-    cascade = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+    # Als Bytes übergeben (model_asset_buffer): MediaPipe kommt sonst mit
+    # Nicht-ASCII-Zeichen im Pfad (z. B. "Düsseldorf") nicht zurecht.
+    model_bytes = ensure_model().read_bytes()
+    options = vision.FaceDetectorOptions(
+        base_options=BaseOptions(model_asset_buffer=model_bytes),
+        running_mode=vision.RunningMode.IMAGE,
+        min_detection_confidence=0.5,
     )
+    det = vision.FaceDetector.create_from_options(options)
 
     def detect(frame_bgr):
-        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
-        found = cascade.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))
-        return [tuple(int(v) for v in b) for b in found]
+        # MediaPipe erwartet RGB, OpenCV liefert BGR
+        rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+        result = det.detect(image)
+        # bounding_box ist bereits in Pixeln (origin_x, origin_y, width, height)
+        return [
+            (d.bounding_box.origin_x, d.bounding_box.origin_y,
+             d.bounding_box.width, d.bounding_box.height)
+            for d in result.detections
+        ]
 
-    return detect, "OpenCV Haar"
+    return detect, "MediaPipe"
 
 
 def crop_face(frame, box, margin=0.2):
