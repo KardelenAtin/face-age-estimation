@@ -24,13 +24,20 @@ def ensure_model():
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
         print(f"Lade Modell herunter: {MODEL_URL}")
         tmp = MODEL_PATH.with_suffix(".tmp")  # erst temporär, damit kein halber Download bleibt
-        urllib.request.urlretrieve(MODEL_URL, tmp)
+        try:
+            urllib.request.urlretrieve(MODEL_URL, tmp)
+        except OSError as e:
+            tmp.unlink(missing_ok=True)
+            raise SystemExit(
+                f"Modell konnte nicht geladen werden ({e}). "
+                f"Internetverbindung prüfen oder die Datei manuell nach {MODEL_PATH} legen."
+            )
         tmp.replace(MODEL_PATH)
     return MODEL_PATH
 
 
 def make_detector():
-    """Gibt (detect_funktion, name) zurück.
+    """Gibt (detect_funktion, name, close_funktion) zurück.
     detect(frame) liefert eine Liste von Boxen (x, y, breite, hoehe) in Pixeln."""
     # Als Bytes übergeben (model_asset_buffer): MediaPipe kommt sonst mit
     # Nicht-ASCII-Zeichen im Pfad (z. B. "Düsseldorf") nicht zurecht.
@@ -54,7 +61,7 @@ def make_detector():
             for d in result.detections
         ]
 
-    return detect, "MediaPipe"
+    return detect, "MediaPipe", det.close
 
 
 def crop_face(frame, box, margin=0.2):
@@ -68,7 +75,7 @@ def crop_face(frame, box, margin=0.2):
 
 
 def main():
-    detect, name = make_detector()
+    detect, name, close_detector = make_detector()
     print(f"Detektor: {name}. Beenden mit q.")
 
     cap = cv2.VideoCapture(0)  # 0 = erste Kamera
@@ -94,6 +101,7 @@ def main():
 
     cap.release()
     cv2.destroyAllWindows()
+    close_detector()
 
 
 if __name__ == "__main__":

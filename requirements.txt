@@ -1,8 +1,12 @@
-# Erste Version für Webcam-Test und Training. Versionen nach dem ersten Test festpinnen.
-numpy
-opencv-python
+# Getestet mit Python 3.11 (Conda-Umgebung "age-estimation", Webcam-Demo).
+# Fest gepinnt sind die Pakete, die schon getestet wurden; der Rest folgt nach dem ersten Training.
+numpy==2.4.6
+# mediapipe zieht zusätzlich opencv-contrib-python nach (gleiches cv2-Modul).
+# Falls cv2 nach der Installation Probleme macht: beide deinstallieren und nur
+# opencv-contrib-python==5.0.0.93 installieren.
+opencv-python==5.0.0.93
 mediapipe==0.10.32
-tqdm==4.67.3
+tqdm==4.70.1
 torch
 torchvision
 onnxruntime

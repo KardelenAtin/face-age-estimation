@@ -5,7 +5,7 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Daten und Modelle (zu groß bzw. Lizenz): nicht ins Repository
-data/
+/data/
 models/*.pt
 models/*.pth
 models/*.onnx

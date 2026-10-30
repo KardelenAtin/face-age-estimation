@@ -42,10 +42,11 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 
 ## Voraussetzungen
 
-- Python [3.10 oder neuer]
+- Python 3.11 (damit getestet)
 - Eine Webcam für die Live-Demo
+- Beim ersten Start der Webcam-Demo Internet (einmaliger Modell-Download, siehe Nutzung)
 - Für das Training empfohlen: GPU (z. B. Google Colab mit NVIDIA-GPU)
-- Abhängigkeiten stehen in `requirements.txt` [wird ergänzt]
+- Abhängigkeiten stehen in `requirements.txt`
 
 Wichtigste Pakete (geplant): `torch`, `torchvision`, `onnxruntime`, `opencv-python`,
 `mediapipe`, `streamlit`, `numpy`, `pandas`.
@@ -53,13 +54,23 @@ Wichtigste Pakete (geplant): `torch`, `torchvision`, `onnxruntime`, `opencv-pyth
 ## Installation
 
 ```bash
-git clone https://github.com/[nutzername]/face-age-estimation.git
+git clone https://github.com/KardelenAtin/face-age-estimation.git
 cd face-age-estimation
 
+# Variante A: venv
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
+
+# Variante B: Conda
+conda create -n age-estimation python=3.11
+conda activate age-estimation
+
 pip install -r requirements.txt
 ```
+
+Hinweis: `opencv-python` und das von `mediapipe` mitinstallierte `opencv-contrib-python`
+enthalten beide das Modul `cv2`. Falls `import cv2` Probleme macht, beide deinstallieren und
+nur `opencv-contrib-python==5.0.0.93` installieren.
 
 ## Daten
 
@@ -72,6 +83,10 @@ freigegeben und ist **nicht in diesem Repository enthalten**.
 ## Nutzung
 
 ```bash
+# Webcam-Test (Gesichtserkennung, beenden mit q)
+# Beim ersten Start wird das Modell nach models/ heruntergeladen.
+python webcam_face_demo.py
+
 # Training  [Skript und Parameter werden ergänzt]
 python src/train.py --model resnet --method dex
 
@@ -92,7 +107,8 @@ face-age-estimation/
 ├── src/            # Training, Auswertung, Modelle
 ├── notebooks/      # Experimente (z. B. für Google Colab)
 ├── data/           # Daten (nicht im Repository)
-├── models/         # Checkpoints, ONNX-Exporte
+├── models/         # Checkpoints, ONNX-Exporte, Gesichtsdetektor (.tflite, wird geladen)
+├── webcam_face_demo.py   # Webcam-Test mit Gesichtserkennung
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -110,7 +126,8 @@ Personengruppen, Einfluss von Licht und Bildqualität.]
 ## Datenschutz
 
 In der Live-Demo werden Webcam-Bilder nur im Arbeitsspeicher verarbeitet und nicht
-gespeichert.
+gespeichert. Das Internet wird nur einmalig für den Download des Gesichtsdetektor-Modells
+gebraucht; Bilder werden nirgendwohin gesendet.
 
 ## Quellen und Startpunkt
 
