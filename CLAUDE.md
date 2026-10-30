@@ -43,7 +43,7 @@ Optional und nicht Pflicht: ViT/EfficientNet, CORAL.
 
 ## Git
 - Keine Commits oder Pushes ohne meine Bestätigung. Vorher git status und git diff zeigen.
-- Commit-Messages kurz, auf Deutsch, in der Ich-/Wir-Form, standardmäßig ohne
+- Commit-Messages und PR-Texte kurz und auf Englisch, standardmäßig ohne
   "Co-Authored-By" und ohne Hinweis auf Claude oder Claude Code.
   Nur wenn wir (Kardelen, Vipusiny oder andere im Team) ausdrücklich sagen, dass Claude
   genannt werden soll, wird Claude als Mitautor im Commit erwähnt.
