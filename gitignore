@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Daten und Modelle (zu groß bzw. Lizenz): nicht ins Repository
+data/
+models/*.pt
+models/*.pth
+models/*.onnx
+*.ckpt
+
+# Geheimnisse: niemals committen
+.env
+*.key
+id_ed25519
+id_ed25519.pub
+*token*
+
+# System
+.DS_Store
+Thumbs.db

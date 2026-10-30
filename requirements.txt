@@ -1,0 +1,11 @@
+# Erste Version für Webcam-Test und Training. Versionen nach dem ersten Test festpinnen.
+numpy
+opencv-python
+mediapipe
+torch
+torchvision
+onnxruntime
+pandas
+matplotlib
+scikit-learn
+streamlit
