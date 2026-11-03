@@ -82,10 +82,17 @@ def main():
     if not cap.isOpened():
         raise SystemExit("Kamera konnte nicht geöffnet werden.")
 
+    fails = 0
     while True:
         ok, frame = cap.read()
         if not ok:
-            break
+            # auf dem Mac liefert die Kamera in den ersten Aufrufen oft noch kein Bild
+            fails += 1
+            if fails > 30:
+                raise SystemExit("Die Kamera liefert keine Bilder.")
+            cv2.waitKey(100)
+            continue
+        fails = 0
 
         for box in detect(frame):
             x, y, w, h = box
