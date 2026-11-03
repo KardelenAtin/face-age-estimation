@@ -27,7 +27,9 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   (101 Ausgänge, Cross-Entropy, Erwartungswert)
 - [x] src/train.py: Parameter --data-dir, --mode, --epochs, --batch-size, fester Seed,
   Val-MAE pro Epoche, bester Checkpoint, Overfit-Test auf ca. 100 Bildern
-  (Overfit-Test auf dem Mac für beide Modi gelaufen, Loss sinkt)
+  (Overfit-Test auf dem Mac und bei Kardelen auf der CPU für beide Modi gelaufen, Loss sinkt)
+- [x] Server vorbereitet (GPU RTX 4070 Ti SUPER, torch mit CUDA, UTKFace unter
+  ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
 - [ ] Training auf dem Server (nur nach Rückfrage)
 - [ ] src/evaluate.py: MAE gesamt und nach Altersgruppe und Geschlecht, Altersspanne mit Trefferquote
 - [ ] ONNX-Export, Streamlit-Demo, optional Grad-CAM
@@ -41,6 +43,8 @@ Entscheidungen, die schon feststehen:
   Paper wichtig.
 - Der Datensatz kommt von einer Hugging-Face-Kopie (py97/UTKFace-Cropped), weil der
   Original-Link nicht mehr geht. Im README und im Paper erwähnen.
+- Auf dem Server läuft Python 3.13 in der base-Umgebung (conda create wollte erst die
+  Anaconda-ToS), lokal Python 3.11. Im Paper bei den Details angeben.
 
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
