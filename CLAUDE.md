@@ -19,6 +19,34 @@ welchen Gruppen (Alter, Geschlecht) ist der Fehler am größten?
 5. Danach: ONNX-Export, Demo-Oberfläche (Streamlit), optional Grad-CAM
 Optional und nicht Pflicht: ViT/EfficientNet, CORAL.
 
+## Stand und nächste Schritte
+Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
+- [x] Webcam-Test mit MediaPipe (webcam_face_demo.py)
+- [x] src/dataset.py (UTKFace laden, fester Split 70/15/15 mit Seed 42, Augmentation, Normalisierung)
+- [ ] src/model.py: ResNet-50 (ImageNet-Gewichte), Regression (1 Ausgang, L1) und DEX
+  (101 Ausgänge, Cross-Entropy, Erwartungswert)
+- [ ] src/train.py: Parameter --data-dir, --mode, --epochs, --batch-size, fester Seed,
+  Val-MAE pro Epoche, bester Checkpoint, Overfit-Test auf ca. 100 Bildern
+- [ ] Training auf dem Server (nur nach Rückfrage)
+- [ ] src/evaluate.py: MAE gesamt und nach Altersgruppe und Geschlecht, Altersspanne mit Trefferquote
+- [ ] ONNX-Export, Streamlit-Demo, optional Grad-CAM
+- [ ] Mini-Paper (4 Seiten) und Poster (A1), Zwischenvorstellung bis 22.12.2026
+
+Entscheidungen, die schon feststehen:
+- Bei DEX wird das Alter für die Klassen auf 0 bis 100 begrenzt (UTKFace geht bis 116).
+  Der MAE wird mit dem echten Alter berechnet.
+- Daten: 23.705 gültige Bilder (3 Dateien mit kaputtem Namen werden übersprungen). Die
+  Altersverteilung ist schief (viele 20-29, sehr wenige 100+), das ist für Auswertung und
+  Paper wichtig.
+- Der Datensatz kommt von einer Hugging-Face-Kopie (py97/UTKFace-Cropped), weil der
+  Original-Link nicht mehr geht. Im README und im Paper erwähnen.
+
+Arbeitsablauf:
+- Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
+  (HSD-Compute, GPU) wird mit git pull aktualisiert und trainiert.
+- Daten und Checkpoints bleiben auf dem jeweiligen Rechner und gehen nie über GitHub.
+- Vor dem Arbeiten immer git pull.
+
 ## Umgebung
 - Conda-Env `age-estimation`, Python 3.11, VS Code
 - Kardelen: Windows (ARM, x64 emuliert), Repo in OneDrive, Pfad mit Umlaut ("Düsseldorf").
