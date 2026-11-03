@@ -23,10 +23,11 @@ Optional und nicht Pflicht: ViT/EfficientNet, CORAL.
 Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [x] Webcam-Test mit MediaPipe (webcam_face_demo.py)
 - [x] src/dataset.py (UTKFace laden, fester Split 70/15/15 mit Seed 42, Augmentation, Normalisierung)
-- [ ] src/model.py: ResNet-50 (ImageNet-Gewichte), Regression (1 Ausgang, L1) und DEX
+- [x] src/model.py: ResNet-50 (ImageNet-Gewichte), Regression (1 Ausgang, L1) und DEX
   (101 Ausgänge, Cross-Entropy, Erwartungswert)
-- [ ] src/train.py: Parameter --data-dir, --mode, --epochs, --batch-size, fester Seed,
+- [x] src/train.py: Parameter --data-dir, --mode, --epochs, --batch-size, fester Seed,
   Val-MAE pro Epoche, bester Checkpoint, Overfit-Test auf ca. 100 Bildern
+  (Overfit-Test auf dem Mac für beide Modi gelaufen, Loss sinkt)
 - [ ] Training auf dem Server (nur nach Rückfrage)
 - [ ] src/evaluate.py: MAE gesamt und nach Altersgruppe und Geschlecht, Altersspanne mit Trefferquote
 - [ ] ONNX-Export, Streamlit-Demo, optional Grad-CAM
