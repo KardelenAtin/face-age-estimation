@@ -43,8 +43,12 @@ Entscheidungen, die schon feststehen:
   Paper wichtig.
 - Der Datensatz kommt von einer Hugging-Face-Kopie (py97/UTKFace-Cropped), weil der
   Original-Link nicht mehr geht. Im README und im Paper erwähnen.
-- Auf dem Server läuft Python 3.13 in der base-Umgebung (conda create wollte erst die
-  Anaconda-ToS), lokal Python 3.11. Im Paper bei den Details angeben.
+- Server: Wir arbeiten beide im selben Workspace. Dort gibt es die Umgebung `age-estimation`
+  mit Python 3.11.18 und torch 2.15.0 (CUDA-Version), lokal Python 3.11 und torch 2.15.0
+  (CPU). Daten liegen unter ~/data/utkface/UTKFace. Im Paper bei den Details angeben.
+- Einstellungen für die vollen Trainingsläufe, für Regression und DEX gleich: 20 Epochen,
+  Batch-Größe 32, Lernrate 1e-4, Seed 42. Eine Epoche dauert auf dem Server etwa 2 Minuten.
+  Probelauf DEX mit 1 Epoche: Val-MAE 6,84 Jahre (nicht ins Paper, nur Pipeline-Test).
 
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
