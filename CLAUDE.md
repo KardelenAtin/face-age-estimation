@@ -30,10 +30,31 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   (Overfit-Test auf dem Mac und bei Kardelen auf der CPU für beide Modi gelaufen, Loss sinkt)
 - [x] Server vorbereitet (GPU RTX 4070 Ti SUPER, torch mit CUDA, UTKFace unter
   ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
-- [ ] Training auf dem Server (nur nach Rückfrage)
-- [ ] src/evaluate.py: MAE gesamt und nach Altersgruppe und Geschlecht, Altersspanne mit Trefferquote
-- [ ] ONNX-Export, Streamlit-Demo, optional Grad-CAM
+- [ ] Training auf dem Server, beide Modi (Vipusiny, nur nach Rückfrage)
+- [ ] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
+  Altersspanne mit Trefferquote
+- [ ] src/export_onnx.py (Kardelen)
+- [ ] Streamlit-Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
+  (Besucher schätzen das Alter, dann Vergleich mit der KI)
+- [ ] Optional Grad-CAM (Kardelen), README (Kardelen)
 - [ ] Mini-Paper (4 Seiten) und Poster (A1), Zwischenvorstellung bis 22.12.2026
+
+Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
+- Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
+  src/train.py.
+- Kardelen: ONNX-Export, Streamlit-Demo mit Mitmach-Spiel, Grad-CAM, README.
+  Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
+- Vipusiny: Training auf dem Server, src/evaluate.py.
+  Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
+  Poster: Methode, Ergebnisse, Fazit.
+- Jede Datei hat eine Hauptverantwortliche. Änderungen an der Datei der anderen laufen
+  über deren Branch oder Pull Request, nicht direkt.
+- Jeden Pull Request prüft die andere, damit beide den Code in Grundzügen erklären können.
+- Wie die Altersspanne berechnet wird (Demo und evaluate.py müssen gleich rechnen),
+  entscheiden wir gemeinsam, bevor beide anfangen.
+- Ziel: den Kern (Training, Auswertung, Demo) so schnell wie möglich fertig machen. Wenn
+  dann noch Zeit bleibt, gemeinsam entscheiden: CORAL, EfficientNet, ViT oder ein zweiter
+  Datensatz (nur als Test ohne neues Training).
 
 Entscheidungen, die schon feststehen:
 - Bei DEX wird das Alter für die Klassen auf 0 bis 100 begrenzt (UTKFace geht bis 116).
