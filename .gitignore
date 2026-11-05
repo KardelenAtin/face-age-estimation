@@ -6,10 +6,10 @@ __pycache__/
 
 # Daten und Modelle (zu groß bzw. Lizenz): nicht ins Repository
 /data/
-models/*.pt
-models/*.pth
-models/*.onnx
-models/*.tflite
+*.pt
+*.pth
+*.onnx
+*.tflite
 *.ckpt
 
 # Geheimnisse: niemals committen
