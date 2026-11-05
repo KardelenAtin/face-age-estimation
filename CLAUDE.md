@@ -30,7 +30,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   (Overfit-Test auf dem Mac und bei Kardelen auf der CPU für beide Modi gelaufen, Loss sinkt)
 - [x] Server vorbereitet (GPU RTX 4070 Ti SUPER, torch mit CUDA, UTKFace unter
   ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
-- [ ] Training auf dem Server, beide Modi (Vipusiny, nur nach Rückfrage)
+- [x] Training auf dem Server, beide Modi (Vipusiny)
 - [ ] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
   Altersspanne mit Trefferquote
 - [ ] src/export_onnx.py (Kardelen)
@@ -70,6 +70,9 @@ Entscheidungen, die schon feststehen:
 - Einstellungen für die vollen Trainingsläufe, für Regression und DEX gleich: 20 Epochen,
   Batch-Größe 32, Lernrate 1e-4, Seed 42. Eine Epoche dauert auf dem Server etwa 2 Minuten.
   Probelauf DEX mit 1 Epoche: Val-MAE 6,84 Jahre (nicht ins Paper, nur Pipeline-Test).
+- Volle Läufe (Zwischenstand, Val-MAE, noch keine Zahlen fürs Paper): Regression 4,94 Jahre
+  (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
+  Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
