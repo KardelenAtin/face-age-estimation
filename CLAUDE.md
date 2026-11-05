@@ -37,7 +37,18 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] Streamlit-Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
   (Besucher schätzen das Alter, dann Vergleich mit der KI)
 - [ ] Optional Grad-CAM (Kardelen), README (Kardelen)
-- [ ] Mini-Paper (4 Seiten) und Poster (A1), Zwischenvorstellung bis 22.12.2026
+- [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
+- [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
+
+Termine:
+- bis 22.12.2026: Prototyp und Poster vorstellen (in Präsenz im Praktikum)
+- bis 31.12.2026, 23:59 Uhr: Poster digital einreichen (Moodle)
+- 11.01.2027, 11 bis 14 Uhr: Poster Session im ZDD, Prüfungsleistung (Aufbau ab 9 Uhr)
+- Ende Februar (Termin nach Vereinbarung): mündliche Prüfung zu den Inhalten der Vorlesung,
+  Prüfungsleistung
+- spätestens zur mündlichen Prüfung: Mini-Paper als Pull-Request
+- Noch beim Prof klären: in welches Repository der Pull-Request soll und wie das Poster
+  gedruckt wird.
 
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
@@ -73,6 +84,19 @@ Entscheidungen, die schon feststehen:
 - Volle Läufe (Zwischenstand, Val-MAE, noch keine Zahlen fürs Paper): Regression 4,94 Jahre
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
+
+Wenn wir später Neues ausprobieren (CORAL, EfficientNet, ViT, zweiter Datensatz):
+- Erst wenn der Kern steht. Reihenfolge: CORAL, EfficientNet, ViT, zweiter Datensatz nur als
+  Test ohne neues Training. Fürs Poster müssen die Ergebnisse bis Mitte Dezember da sein,
+  spätere können noch ins Paper.
+- Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
+- Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
+- Neue Modelle kommen in src/model.py (--arch in train.py, --mode coral), aber erst wenn wir
+  sie wirklich brauchen. Checkpoints mit Architektur im Namen, z. B. resnet50_dex_best.pt.
+- train.py schreibt den Verlauf pro Lauf als CSV, evaluate.py pro Modell eine Zeile in eine
+  gemeinsame results.csv, auch mit Parameterzahl und Zeit pro Bild auf der CPU (begrenzte
+  Rechenleistung aus der Forschungsfrage).
+- Die Demo spricht nur mit estimate_age in app.py, ein anderes Modell ändert die Oberfläche nicht.
 
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
