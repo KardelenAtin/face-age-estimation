@@ -31,11 +31,11 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [x] Server vorbereitet (GPU RTX 4070 Ti SUPER, torch mit CUDA, UTKFace unter
   ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
 - [x] Training auf dem Server, beide Modi (Vipusiny)
-- [ ] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
-  Altersspanne mit Trefferquote
-- [ ] src/export_onnx.py (Kardelen)
-- [ ] Streamlit-Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
-  (Besucher schätzen das Alter, dann Vergleich mit der KI)
+- [x] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
+  Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen)
+- [ ] src/export_onnx.py (Kardelen), nur falls die Demo mit PyTorch zu langsam ist
+- [ ] Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
+  (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
 - [ ] Optional Grad-CAM (Kardelen), README (Kardelen)
 - [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
@@ -84,6 +84,21 @@ Entscheidungen, die schon feststehen:
 - Volle Läufe (Zwischenstand, Val-MAE, noch keine Zahlen fürs Paper): Regression 4,94 Jahre
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
+
+Demo (Stand 07.11.2026):
+- app.py (Streamlit) nutzt das echte Modell mit PyTorch: models/regression_best.pt (MODE oben
+  in app.py, Wahl nach Val-MAE, noch gemeinsam bestätigen), gleiche Vorverarbeitung wie im
+  Training (make_transform in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
+- Zuschnitt fürs Modell mit 5 % Rand: an 200 Val-Bildern getestet, größere Ränder sind deutlich
+  schlechter (20 % Rand: MAE 8,19 statt 5,77). Über den Demoweg ist der MAE 5,72, direkt auf
+  den UTKFace-Bildern 5,06. Der grüne Rahmen ist nur fürs Anzeigen nach oben erweitert.
+- Altersspanne in der Demo vorläufig wie in evaluate.py (+/- 8,1 Jahre), Entscheidung offen.
+- Problem: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt das Kamerabild.
+  Gemessen pro Bild: Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist
+  vermutlich die Übertragung von Streamlit an den Browser.
+- Nächster Schritt: Vipusiny testet auf dem Mac app.py und webcam_face_demo.py (OpenCV-Fenster).
+  Läuft app.py dort flüssig, bleiben wir bei Streamlit. Sonst gemeinsam entscheiden: Tkinter
+  (ohne neues Paket, Modell in eigenem Thread), OpenCV-Fenster oder streamlit-webrtc (neues Paket).
 
 Wenn wir später Neues ausprobieren (CORAL, EfficientNet, ViT, zweiter Datensatz):
 - Erst wenn der Kern steht. Reihenfolge: CORAL, EfficientNet, ViT, zweiter Datensatz nur als
