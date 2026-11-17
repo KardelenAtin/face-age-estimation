@@ -53,7 +53,7 @@ Termine:
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
   src/train.py.
-- Kardelen: ONNX-Export, Streamlit-Demo mit Mitmach-Spiel, Grad-CAM, README.
+- Kardelen: ONNX-Export, Demo mit Mitmach-Spiel (Technik noch offen), Grad-CAM, README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py.
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
@@ -112,7 +112,7 @@ Arbeitsablauf:
   Dateien als Bytes laden.
 - Daten liegen außerhalb des Repos (bei Kardelen C:\data\utkface, der Pfad kann pro Rechner
   anders sein). Skripte bekommen den Datenpfad als Parameter --data-dir. Daten nie committen.
-- Training später auf dem HSD-Server (GPU), Webcam-Demo läuft lokal. GitHub verbindet beides.
+- Training auf dem HSD-Server (GPU), Webcam-Demo läuft lokal. GitHub verbindet beides.
 
 ## Regeln für den Code
 - Einfach und lesbar halten, keine unnötigen Abstraktionen oder Frameworks.
