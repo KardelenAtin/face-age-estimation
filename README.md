@@ -41,8 +41,9 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
   Cross-Entropy, Alter als Erwartungswert)
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
-- **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne. Geplant: Mitmach-Spiel
-  „Schlag die KI“, optional Grad-CAM-Heatmap
+- **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
+  oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“, optional
+  Grad-CAM-Heatmap
 - **Später, falls Zeit bleibt:** CORAL, EfficientNet, Vision Transformer
 
 ## Voraussetzungen
@@ -113,9 +114,14 @@ python src/evaluate.py --data-dir PFAD --mode dex                # Testset, nur 
 # Webcam-Test (nur Gesichtserkennung, beenden mit q)
 python webcam_face_demo.py
 
-# Live-Demo im Browser (braucht den Checkpoint models/regression_best.pt)
+# Live-Demo als Fenster (Vollbild an/aus: F11, beenden: Esc)
+python demo.py
+
+# Live-Demo im Browser (auf manchen Rechnern ruckelt das Kamerabild hier)
 python -m streamlit run app.py
 ```
+
+Beide Demos brauchen den Checkpoint `models/regression_best.pt`.
 
 Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
 
@@ -127,9 +133,11 @@ face-age-estimation/
 │   ├── dataset.py        # UTKFace laden, fester Split, Vorverarbeitung
 │   ├── model.py          # ResNet-50 für Regression und DEX
 │   ├── train.py          # Training mit Val-MAE pro Epoche
-│   └── evaluate.py       # Auswertung nach Gruppen, Altersspanne, Rechenzeit
-├── app.py                # Live-Demo (Streamlit)
-├── .streamlit/           # Aussehen der Demo, nur auf localhost erreichbar
+│   ├── evaluate.py       # Auswertung nach Gruppen, Altersspanne, Rechenzeit
+│   └── predict.py        # Altersschätzung für die Demos (Modell laden, Alter, Spanne)
+├── demo.py               # Live-Demo als Fenster (Tkinter)
+├── app.py                # Live-Demo im Browser (Streamlit)
+├── .streamlit/           # Aussehen der Browser-Demo, nur auf localhost erreichbar
 ├── webcam_face_demo.py   # Webcam-Test mit Gesichtserkennung (OpenCV-Fenster)
 ├── models/               # Checkpoints und Gesichtsdetektor (nicht im Repository)
 ├── requirements.txt
@@ -151,9 +159,9 @@ Einfluss von Licht und Bildqualität.
 ## Datenschutz
 
 In der Live-Demo werden Webcam-Bilder nur im Arbeitsspeicher verarbeitet und nicht
-gespeichert. Die Demo ist nur auf dem eigenen Rechner erreichbar (`localhost`), das
-Kamerabild geht nicht ins Netzwerk. Das Internet wird nur einmalig für den Download des
-Gesichtsdetektors gebraucht.
+gespeichert. Die Fenster-Demo läuft ganz ohne Netzwerk, die Browser-Demo ist nur auf dem
+eigenen Rechner erreichbar (`localhost`). Das Kamerabild geht also nicht ins Netzwerk.
+Das Internet wird nur einmalig für den Download des Gesichtsdetektors gebraucht.
 
 ## Quellen
 
