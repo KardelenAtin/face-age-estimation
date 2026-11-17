@@ -150,9 +150,11 @@ Arbeitsablauf:
 - Zufall immer mit festem Seed. Kein Training oder Download großer Dateien ohne Rückfrage.
 
 ## Git
-- Nicht direkt auf main arbeiten. Für jede Aufgabe einen neuen Branch anlegen (kurzer
+- Code nicht direkt auf main. Für jede Aufgabe einen neuen Branch anlegen (kurzer
   englischer Name, z. B. feature/evaluate oder fix/webcam-retry), dort committen und
   pushen. Nach main kommt es nur über einen Pull Request, den wir zusammen prüfen.
+- Ausnahme Doku: Änderungen nur an CLAUDE.md oder README.md direkt auf main committen
+  und pushen, ohne Branch und ohne Pull Request (Bestätigung wie unten trotzdem nötig).
 - Keine Commits oder Pushes ohne meine Bestätigung. Vorher git status und git diff zeigen.
 - Commit-Messages und PR-Texte kurz und auf Englisch, standardmäßig ohne
   "Co-Authored-By" und ohne Hinweis auf Claude oder Claude Code.
