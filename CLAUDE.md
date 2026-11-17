@@ -31,11 +31,11 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [x] Server vorbereitet (GPU RTX 4070 Ti SUPER, torch mit CUDA, UTKFace unter
   ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
 - [x] Training auf dem Server, beide Modi (Vipusiny)
-- [ ] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
-  Altersspanne mit Trefferquote
-- [ ] src/export_onnx.py (Kardelen)
-- [ ] Streamlit-Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
-  (Besucher schätzen das Alter, dann Vergleich mit der KI)
+- [x] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
+  Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen)
+- [ ] src/export_onnx.py (Kardelen), nur falls die Demo mit PyTorch zu langsam ist
+- [ ] Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
+  (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
 - [ ] Optional Grad-CAM (Kardelen), README (Kardelen)
 - [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
@@ -85,6 +85,25 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
+Demo (Stand 17.11.2026):
+- Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
+  (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
+  gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
+- Beide nutzen src/predict.py: Modell laden, estimate_age, age_range und alle Einstellungen
+  (MODE, Zuschnitt, Glättung). Echtes Modell mit PyTorch: models/regression_best.pt (MODE in
+  src/predict.py, Wahl nach Val-MAE, noch gemeinsam bestätigen), gleiche Vorverarbeitung wie im
+  Training (make_transform in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
+- demo.py rechnet das Modell in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
+  einer Fake-Kamera (30 Bilder/s) gemessen: 29,7 Bilder/s, längste Pause 45 ms.
+- Zuschnitt fürs Modell mit 5 % Rand: an 200 Val-Bildern getestet, größere Ränder sind deutlich
+  schlechter (20 % Rand: MAE 8,19 statt 5,77). Über den Demoweg ist der MAE 5,72, direkt auf
+  den UTKFace-Bildern 5,06. Der grüne Rahmen ist nur fürs Anzeigen nach oben erweitert.
+- Altersspanne in der Demo vorläufig wie in evaluate.py (+/- 8,1 Jahre), Entscheidung offen.
+- Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
+  OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
+  Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
+  Streamlit an den Browser.
+
 Wenn wir später Neues ausprobieren (CORAL, EfficientNet, ViT, zweiter Datensatz):
 - Erst wenn der Kern steht. Reihenfolge: CORAL, EfficientNet, ViT, zweiter Datensatz nur als
   Test ohne neues Training. Fürs Poster müssen die Ergebnisse bis Mitte Dezember da sein,
@@ -96,7 +115,8 @@ Wenn wir später Neues ausprobieren (CORAL, EfficientNet, ViT, zweiter Datensatz
 - train.py schreibt den Verlauf pro Lauf als CSV, evaluate.py pro Modell eine Zeile in eine
   gemeinsame results.csv, auch mit Parameterzahl und Zeit pro Bild auf der CPU (begrenzte
   Rechenleistung aus der Forschungsfrage).
-- Die Demo spricht nur mit estimate_age in app.py, ein anderes Modell ändert die Oberfläche nicht.
+- Die Demos sprechen nur mit estimate_age in src/predict.py, ein anderes Modell ändert die
+  Oberfläche nicht.
 
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server

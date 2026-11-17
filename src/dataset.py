@@ -75,24 +75,28 @@ def save_split_csv(splits, path):
                 writer.writerow([e["file"], e["age"], e["gender"], e["ethnicity"], split_name])
 
 
+def make_transform(train=False):
+    """Vorverarbeitung für ein PIL-Bild. Die Demo (app.py) nutzt dieselbe wie das Training."""
+    steps = [transforms.Resize((IMG_SIZE, IMG_SIZE))]
+    if train:  # Augmentation nur beim Training, Val und Test bleiben unverändert
+        steps += [
+            transforms.RandomHorizontalFlip(),
+            transforms.ColorJitter(brightness=0.2, contrast=0.2),
+        ]
+    steps += [
+        transforms.ToTensor(),  # PIL (0..255) -> Tensor (0..1), Form 3 x H x W
+        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+    ]
+    return transforms.Compose(steps)
+
+
 class UTKFaceDataset(Dataset):
     """Gibt pro Eintrag (Bild als Tensor, Alter als float, Geschlecht als int) zurück."""
 
     def __init__(self, data_dir, entries, train=False):
         self.data_dir = Path(data_dir)
         self.entries = entries
-
-        steps = [transforms.Resize((IMG_SIZE, IMG_SIZE))]
-        if train:  # Augmentation nur beim Training, Val und Test bleiben unverändert
-            steps += [
-                transforms.RandomHorizontalFlip(),
-                transforms.ColorJitter(brightness=0.2, contrast=0.2),
-            ]
-        steps += [
-            transforms.ToTensor(),  # PIL (0..255) -> Tensor (0..1), Form 3 x H x W
-            transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
-        ]
-        self.transform = transforms.Compose(steps)
+        self.transform = make_transform(train)
 
     def __len__(self):
         return len(self.entries)

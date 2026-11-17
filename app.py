@@ -1,29 +1,32 @@
-"""Demo-Oberfläche: Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
+"""Demo im Browser (Streamlit): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
-Start: streamlit run app.py
-Das Alter ist noch ein Platzhalter (siehe estimate_age), bis das Modell fertig trainiert ist.
+Start: python -m streamlit run app.py
+Braucht den Checkpoint models/<MODE>_best.pt (vom Server herunterladen, nicht über GitHub).
+Auf Kardelens Laptop ruckelt das Bild im Browser, die Fenster-Version ist demo.py.
 """
+import sys
 import time
+from collections import deque
+from pathlib import Path
+from statistics import median
 
 import cv2
 import streamlit as st
 
 from webcam_face_demo import crop_face, make_detector
 
+# die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from predict import (CHECKPOINT, CROP_MARGIN, FOREHEAD, MODE, MODE_NAMES,  # noqa: E402
+                     MODEL_EVERY, SMOOTHING, age_range, estimate_age, load_model)
+
 BOX_COLOR = (107, 157, 31)  # gleiches Grün wie im Theme, OpenCV rechnet in BGR
-# UTKFace-Bilder haben nur ca. 5 % Rand um die MediaPipe-Box (an 500 Bildern gemessen),
-# der Zuschnitt fürs Modell soll genauso aussehen wie die Trainingsbilder
-CROP_MARGIN = 0.05
-# MediaPipe-Box endet an den Augenbrauen, der Rahmen wird nur fürs Anzeigen nach oben erweitert
-FOREHEAD = 0.35
 
 STYLE = """
 <style>
 .block-container {max-width: 1200px; padding-top: 2.5rem;}
 .title {font-size: 2.4rem; font-weight: 700; line-height: 1.2; margin: 0;}
 .subtitle {font-size: 1.1rem; color: #5B6F85; margin: 0.25rem 0 1.5rem;}
-.notice {background: #FFF4DC; border-radius: 10px; padding: 0.6rem 1rem;
-         color: #7A5600; margin-bottom: 1.5rem;}
 .card {background: white; border-radius: 16px; padding: 1.75rem; margin-bottom: 0.75rem;
        box-shadow: 0 2px 12px rgba(20, 48, 79, 0.08);}
 .card-label {font-size: 0.95rem; font-weight: 600; color: #5B6F85;}
@@ -49,10 +52,9 @@ def load_detector():
     return detect
 
 
-def estimate_age(face_bgr):
-    """Platzhalter: gibt (alter, untere_grenze, obere_grenze) zurück.
-    Hier kommt später das trainierte Modell rein, das Bild wird noch nicht benutzt."""
-    return 28, 24, 32
+@st.cache_resource  # Modell nur einmal laden, nicht bei jedem Neuladen der Seite
+def get_model():
+    return load_model()
 
 
 def result_card(age, low, high):
@@ -72,12 +74,17 @@ def hint_card(title, text):
     return f'<div class="card"><div class="card-label">{title}</div><p class="hint">{text}</p></div>'
 
 
-def run_camera(frame_slot, result_slot):
+def run_camera(frame_slot, result_slot, crop_slot, model, device):
     detect = load_detector()
+    recent = deque(maxlen=SMOOTHING)  # letzte Schätzungen für den Median
+    last_estimate = 0.0
     cap = cv2.VideoCapture(0)  # 0 = erste Kamera
     if not cap.isOpened():
         result_slot.error("Kamera konnte nicht geöffnet werden.")
         return
+    # kleineres Bild reicht für die Erkennung und ist schneller im Browser
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
     # Streamlit bricht die Schleife beim Ausschalten ab, finally gibt die Kamera trotzdem frei
     try:
@@ -101,18 +108,29 @@ def run_camera(frame_slot, result_slot):
                 box = max(boxes, key=lambda b: b[2] * b[3])
                 # erst zuschneiden, dann zeichnen, sonst ist der Rahmen im Bild fürs Modell
                 face = crop_face(frame, box, margin=CROP_MARGIN)
-                age, low, high = estimate_age(face)
-                result_slot.markdown(result_card(age, low, high), unsafe_allow_html=True)
+                now = time.perf_counter()
+                # Box kann am Bildrand leer werden
+                if face.size > 0 and now - last_estimate > MODEL_EVERY:
+                    last_estimate = now
+                    recent.append(estimate_age(face, model, device))
+                    age = median(recent)  # Median: einzelne Ausreißer ziehen ihn kaum mit
+                    low, high = age_range(age)
+                    result_slot.markdown(result_card(round(age), low, high), unsafe_allow_html=True)
+                    if crop_slot is not None:
+                        crop_slot.image(cv2.cvtColor(face, cv2.COLOR_BGR2RGB), width=160,
+                                        caption="Ausschnitt fürs Modell")
                 for x, y, w, h in boxes:
                     top = max(y - int(h * FOREHEAD), 0)
                     cv2.rectangle(frame, (x, top), (x + w, y + h), BOX_COLOR, 3)
             else:
+                recent.clear()  # neue Person, alte Schätzungen nicht mitmitteln
                 result_slot.markdown(
                     hint_card("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen."),
                     unsafe_allow_html=True,
                 )
-            # Streamlit erwartet RGB, OpenCV liefert BGR
-            frame_slot.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width="stretch")
+            # Streamlit erwartet RGB, OpenCV liefert BGR. JPEG ist kleiner als PNG.
+            frame_slot.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width="stretch",
+                             output_format="JPEG")
     finally:
         cap.release()
 
@@ -123,24 +141,28 @@ def main():
     # div statt p: Streamlit überschreibt sonst die Schriftgröße
     st.markdown('<div class="title">KI-gestützte Altersvorhersage</div>', unsafe_allow_html=True)
     st.markdown('<div class="subtitle">Ein Gesicht. Eine KI. Eine Schätzung.</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="notice">Platzhalter: Das Modell ist noch nicht eingebunden, '
-        'das angezeigte Alter ist nicht echt.</div>',
-        unsafe_allow_html=True,
-    )
+
+    if not CHECKPOINT.is_file():
+        st.error(f"Checkpoint nicht gefunden: models/{CHECKPOINT.name}. "
+                 "Bitte vom Server herunterladen und in den Ordner models/ legen.")
+        st.stop()
+    model, device = get_model()
 
     camera_col, result_col = st.columns([3, 2], gap="large")
     with camera_col:
         frame_slot = st.empty()
     with result_col:
         camera_on = st.toggle("Kamera", key="camera_on")
+        show_crop = st.toggle("Ausschnitt fürs Modell zeigen", key="show_crop")
         result_slot = st.empty()
+        crop_slot = st.empty() if show_crop else None
         st.caption("Die Bilder werden nur live angezeigt und nicht gespeichert.")
-        st.caption("Gesichtserkennung: MediaPipe. Modell: ResNet-50, trainiert auf UTKFace "
-                   "(Zhang, Song, Qi, CVPR 2017).")
+        st.caption(f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODE_NAMES[MODE]}), "
+                   "trainiert auf UTKFace (Zhang, Song, Qi, CVPR 2017). "
+                   "Die Altersspanne ist noch vorläufig.")
 
     if camera_on:
-        run_camera(frame_slot, result_slot)
+        run_camera(frame_slot, result_slot, crop_slot, model, device)
     else:
         frame_slot.markdown('<div class="camera-off">Die Kamera ist aus</div>', unsafe_allow_html=True)
         result_slot.markdown(
