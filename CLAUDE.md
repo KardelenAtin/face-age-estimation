@@ -36,7 +36,10 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] src/export_onnx.py (Kardelen), nur falls die Demo mit PyTorch zu langsam ist
 - [ ] Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
   (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
-- [ ] Optional Grad-CAM (Kardelen), README (Kardelen)
+- [x] README (Kardelen), bei Änderungen aktuell halten
+- Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
+  weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
+  außer wir entscheiden das gemeinsam neu.
 - [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
 
@@ -53,7 +56,7 @@ Termine:
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
   src/train.py.
-- Kardelen: ONNX-Export, Demo mit Mitmach-Spiel (Technik noch offen), Grad-CAM, README.
+- Kardelen: ONNX-Export, Demo mit Mitmach-Spiel (Technik noch offen), README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py.
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.

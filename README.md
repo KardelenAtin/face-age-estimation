@@ -42,8 +42,7 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
-  oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“, optional
-  Grad-CAM-Heatmap
+  oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“
 - **Später, falls Zeit bleibt:** CORAL, EfficientNet, Vision Transformer
 
 ## Voraussetzungen
