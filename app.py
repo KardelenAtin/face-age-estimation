@@ -1,7 +1,8 @@
-"""Demo-Oberfläche: Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
+"""Demo im Browser (Streamlit): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
 Start: python -m streamlit run app.py
 Braucht den Checkpoint models/<MODE>_best.pt (vom Server herunterladen, nicht über GitHub).
+Auf Kardelens Laptop ruckelt das Bild im Browser, die Fenster-Version ist demo.py.
 """
 import sys
 import time
@@ -11,34 +12,15 @@ from statistics import median
 
 import cv2
 import streamlit as st
-import torch
-from PIL import Image
 
 from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from dataset import make_transform  # noqa: E402
-from model import build_model, predict_age  # noqa: E402
-from train import MODELS_DIR, get_device  # noqa: E402
-
-# kleinster Val-MAE (Regression 4,94, DEX 5,12 Jahre), muss noch gemeinsam bestätigt werden
-MODE = "regression"
-MODE_NAMES = {"regression": "Regression", "dex": "DEX"}
-# VORLÄUFIG wie in evaluate.py: Vorhersage +/- 80-%-Quantil der Val-Fehler (Lauf vom 07.11.)
-HALFWIDTH = {"regression": 8.1, "dex": 8.4}
-# Modell nur alle 0,3 s rechnen lassen, sonst bremst es das Kamerabild aus
-MODEL_EVERY = 0.3
-# Median der letzten 7 Schätzungen (ca. 2 s), damit die Zahl nicht springt
-SMOOTHING = 7
-TRANSFORM = make_transform(train=False)
+from predict import (CHECKPOINT, CROP_MARGIN, FOREHEAD, MODE, MODE_NAMES,  # noqa: E402
+                     MODEL_EVERY, SMOOTHING, age_range, estimate_age, load_model)
 
 BOX_COLOR = (107, 157, 31)  # gleiches Grün wie im Theme, OpenCV rechnet in BGR
-# UTKFace-Bilder haben nur ca. 5 % Rand um die MediaPipe-Box (an 500 Bildern gemessen),
-# der Zuschnitt fürs Modell soll genauso aussehen wie die Trainingsbilder
-CROP_MARGIN = 0.05
-# MediaPipe-Box endet an den Augenbrauen, der Rahmen wird nur fürs Anzeigen nach oben erweitert
-FOREHEAD = 0.35
 
 STYLE = """
 <style>
@@ -70,28 +52,9 @@ def load_detector():
     return detect
 
 
-@st.cache_resource  # Modell nur einmal laden
-def load_model(mode):
-    device = get_device()
-    model = build_model(mode, pretrained=False)  # Gewichte kommen aus dem Checkpoint
-    model.load_state_dict(torch.load(MODELS_DIR / f"{mode}_best.pt", map_location="cpu"))
-    return model.to(device).eval(), device
-
-
-@torch.no_grad()
-def estimate_age(face_bgr, model, device):
-    """Geschätztes Alter (float) für einen Gesichtsausschnitt."""
-    # gleiche Vorverarbeitung wie beim Training, dort kommen die Bilder als RGB von PIL
-    rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
-    x = TRANSFORM(Image.fromarray(rgb)).unsqueeze(0).to(device)
-    return float(predict_age(model(x), MODE)[0])
-
-
-def age_range(age):
-    """Altersspanne als ganze Zahlen, für die Anzeige auf 0 bis 100 begrenzt."""
-    low = max(round(age - HALFWIDTH[MODE]), 0)
-    high = min(round(age + HALFWIDTH[MODE]), 100)
-    return low, high
+@st.cache_resource  # Modell nur einmal laden, nicht bei jedem Neuladen der Seite
+def get_model():
+    return load_model()
 
 
 def result_card(age, low, high):
@@ -179,12 +142,11 @@ def main():
     st.markdown('<div class="title">KI-gestützte Altersvorhersage</div>', unsafe_allow_html=True)
     st.markdown('<div class="subtitle">Ein Gesicht. Eine KI. Eine Schätzung.</div>', unsafe_allow_html=True)
 
-    checkpoint = MODELS_DIR / f"{MODE}_best.pt"
-    if not checkpoint.is_file():
-        st.error(f"Checkpoint nicht gefunden: models/{checkpoint.name}. "
+    if not CHECKPOINT.is_file():
+        st.error(f"Checkpoint nicht gefunden: models/{CHECKPOINT.name}. "
                  "Bitte vom Server herunterladen und in den Ordner models/ legen.")
         st.stop()
-    model, device = load_model(MODE)
+    model, device = get_model()
 
     camera_col, result_col = st.columns([3, 2], gap="large")
     with camera_col:
