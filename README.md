@@ -14,7 +14,7 @@ Studiengang Data Science, AI und Intelligente Systeme (DAISY).
 Das System schätzt das Alter einer Person aus einem Kamerabild. Es verarbeitet den
 Live-Videostream einer Webcam, erkennt Gesichter, schneidet sie zu und schickt sie durch
 ein trainiertes Deep-Learning-Modell. Ausgegeben werden das geschätzte Alter und eine
-Altersspanne, die zeigt, wie sicher sich das Modell ist.
+Altersspanne.
 
 ## Warum?
 
@@ -31,25 +31,29 @@ mittleren Fehler, und bei welchen Personengruppen liegt das Modell besonders oft
 
 ```
 Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspanne
-(OpenCV)      (MediaPipe)                       (PyTorch / ONNX)      (Oberfläche)
+(OpenCV)      (MediaPipe)        (5 % Rand)     (ResNet-50,     (Oberfläche)
+                                                 PyTorch)
 ```
 
 - **Daten:** UTKFace (siehe Abschnitt Daten)
-- **Modelle:** vortrainiertes ResNet als Baseline, Vergleich mit [Vision Transformer / EfficientNet]
-- **Lernmethoden:** Regression und Klassifikation mit Erwartungswert (DEX)
-- **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Alter und Geschlecht
-- **Demo:** Webcam-Live-Ansicht, [Mitmach-Spiel „Schlag die KI“], Grad-CAM-Heatmap
+- **Modell:** ResNet-50 mit ImageNet-Gewichten (Transfer Learning)
+- **Lernmethoden:** direkte Regression (1 Ausgang, L1-Loss) und DEX (101 Altersklassen,
+  Cross-Entropy, Alter als Erwartungswert)
+- **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
+  Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
+- **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne. Geplant: Mitmach-Spiel
+  „Schlag die KI“, optional Grad-CAM-Heatmap
+- **Später, falls Zeit bleibt:** CORAL, EfficientNet, Vision Transformer
 
 ## Voraussetzungen
 
 - Python 3.11 (damit getestet)
 - Eine Webcam für die Live-Demo
-- Beim ersten Start der Webcam-Demo Internet (einmaliger Modell-Download, siehe Nutzung)
-- Für das Training empfohlen: GPU (z. B. Google Colab mit NVIDIA-GPU)
+- Internet beim ersten Start: Der Gesichtsdetektor (MediaPipe) wird einmalig nach `models/`
+  geladen, fürs Training außerdem die ImageNet-Gewichte des ResNet-50
+- Für das Training eine GPU. Wir trainieren auf dem GPU-Server der Hochschule
+  (RTX 4070 Ti SUPER, ca. 2 Minuten pro Epoche).
 - Abhängigkeiten stehen in `requirements.txt`
-
-Wichtigste Pakete (geplant): `torch`, `torchvision`, `onnxruntime`, `opencv-python`,
-`mediapipe`, `streamlit`, `numpy`, `pandas`.
 
 ## Installation
 
@@ -57,13 +61,13 @@ Wichtigste Pakete (geplant): `torch`, `torchvision`, `onnxruntime`, `opencv-pyth
 git clone https://github.com/KardelenAtin/face-age-estimation.git
 cd face-age-estimation
 
-# Variante A: venv
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# Variante B: Conda
+# Variante A: Conda
 conda create -n age-estimation python=3.11
 conda activate age-estimation
+
+# Variante B: venv
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
 pip install -r requirements.txt
 ```
@@ -74,41 +78,60 @@ nur `opencv-contrib-python==5.0.0.93` installieren.
 
 ## Daten
 
-Wir nutzen den Datensatz **UTKFace**. Er ist nur für nicht-kommerzielle Forschungszwecke
-freigegeben und ist **nicht in diesem Repository enthalten**.
+Wir nutzen den Datensatz **UTKFace** (Zhang, Song, Qi, CVPR 2017). Er ist nur für
+nicht-kommerzielle Forschungszwecke freigegeben und ist **nicht in diesem Repository
+enthalten**.
 
-1. Datensatz von der offiziellen Projektseite herunterladen [Link ergänzen].
-2. Bilder in den Ordner `data/utkface/` legen.
+Der Link auf der ursprünglichen Projektseite funktioniert nicht mehr. Wir nutzen deshalb
+die Kopie auf Hugging Face: [py97/UTKFace-Cropped](https://huggingface.co/datasets/py97/UTKFace-Cropped)
+(zugeschnittene und ausgerichtete Gesichter).
+
+1. Die Bilder als JPG-Dateien in einen Ordner außerhalb des Repositorys legen,
+   z. B. `C:\data\utkface\UTKFace` oder `~/data/utkface/UTKFace`.
+2. Den Ordner bei allen Skripten mit `--data-dir` angeben.
+
+Das Alter steht im Dateinamen: `alter_geschlecht_ethnie_datum.jpg`. Von 23.708 Bildern haben
+3 einen kaputten Namen und werden übersprungen. Die übrigen 23.705 werden mit festem Seed (42)
+in Training, Validierung und Test aufgeteilt (70/15/15, also 16.593 / 3.555 / 3.557 Bilder).
 
 ## Nutzung
 
 ```bash
-# Webcam-Test (Gesichtserkennung, beenden mit q)
-# Beim ersten Start wird das Modell nach models/ heruntergeladen.
+# Daten prüfen: zählt die Bilder, zeigt die Altersverteilung, schreibt split.csv in den Datenordner
+python src/dataset.py --data-dir PFAD
+
+# Training (Ergebnis: models/<modus>_best.pt, der Stand mit dem kleinsten Val-MAE)
+python src/train.py --data-dir PFAD --mode regression --epochs 20
+python src/train.py --data-dir PFAD --mode dex --epochs 20
+# Schnelltest der Pipeline mit 100 Bildern
+python src/train.py --data-dir PFAD --mode dex --epochs 5 --overfit
+
+# Auswertung (schreibt results.csv und results_groups.csv)
+python src/evaluate.py --data-dir PFAD --mode dex --split val    # zum Vergleichen
+python src/evaluate.py --data-dir PFAD --mode dex                # Testset, nur für die Endzahlen
+
+# Webcam-Test (nur Gesichtserkennung, beenden mit q)
 python webcam_face_demo.py
 
-# Training  [Skript und Parameter werden ergänzt]
-python src/train.py --model resnet --method dex
-
-# Auswertung
-python src/evaluate.py --checkpoint [pfad]
-
-# Live-Demo
-streamlit run app/demo.py
+# Live-Demo im Browser (braucht den Checkpoint models/regression_best.pt)
+python -m streamlit run app.py
 ```
 
-Ein vortrainiertes Modell gibt es unter [Link zu Release / Download ergänzen].
+Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
 
-## Projektstruktur (geplant)
+## Projektstruktur
 
 ```
 face-age-estimation/
-├── app/            # Live-Demo (Oberfläche)
-├── src/            # Training, Auswertung, Modelle
-├── notebooks/      # Experimente (z. B. für Google Colab)
-├── data/           # Daten (nicht im Repository)
-├── models/         # Checkpoints, ONNX-Exporte, Gesichtsdetektor (.tflite, wird geladen)
-├── webcam_face_demo.py   # Webcam-Test mit Gesichtserkennung
+├── src/
+│   ├── dataset.py        # UTKFace laden, fester Split, Vorverarbeitung
+│   ├── model.py          # ResNet-50 für Regression und DEX
+│   ├── train.py          # Training mit Val-MAE pro Epoche
+│   └── evaluate.py       # Auswertung nach Gruppen, Altersspanne, Rechenzeit
+├── app.py                # Live-Demo (Streamlit)
+├── .streamlit/           # Aussehen der Demo, nur auf localhost erreichbar
+├── webcam_face_demo.py   # Webcam-Test mit Gesichtserkennung (OpenCV-Fenster)
+├── models/               # Checkpoints und Gesichtsdetektor (nicht im Repository)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -116,42 +139,45 @@ face-age-estimation/
 
 ## Ergebnisse
 
-[Wird nach der Auswertung ergänzt: MAE je Modell und Lernmethode, Fehler nach Altersgruppe.]
+Folgen nach der Auswertung auf dem Testset: MAE je Lernmethode, Fehler nach Altersgruppe,
+Geschlecht und Ethnie.
 
 ## Grenzen
 
-[Wird ergänzt. Geplant: Genauigkeit an den Altersrändern, Unterschiede zwischen
-Personengruppen, Einfluss von Licht und Bildqualität.]
+Wird ergänzt. Geplant: Genauigkeit an den Altersrändern (sehr wenige Bilder über 90 Jahre),
+Unterschiede zwischen Personengruppen, Unterschied zwischen UTKFace-Fotos und Webcam-Bildern,
+Einfluss von Licht und Bildqualität.
 
 ## Datenschutz
 
 In der Live-Demo werden Webcam-Bilder nur im Arbeitsspeicher verarbeitet und nicht
-gespeichert. Das Internet wird nur einmalig für den Download des Gesichtsdetektor-Modells
-gebraucht; Bilder werden nirgendwohin gesendet.
+gespeichert. Die Demo ist nur auf dem eigenen Rechner erreichbar (`localhost`), das
+Kamerabild geht nicht ins Netzwerk. Das Internet wird nur einmalig für den Download des
+Gesichtsdetektors gebraucht.
 
-## Quellen und Startpunkt
+## Quellen
 
-Startpunkt unserer Entwicklung ist die Arbeit zu CORAL und der zugehörige öffentliche Code:
+- R. Rothe, R. Timofte, L. Van Gool: *DEX: Deep EXpectation of apparent age from a single image*,
+  ICCV Workshops 2015.
+- K. He et al.: *Deep Residual Learning for Image Recognition*, CVPR 2016.
+- Z. Zhang, Y. Song, H. Qi: *Age Progression/Regression by Conditional Adversarial Autoencoder*,
+  CVPR 2017 (UTKFace).
+- J. Buolamwini, T. Gebru: *Gender Shades*, FAT* 2018.
+
+Für eine mögliche Erweiterung um ordinale Regression (CORAL):
 
 - W. Cao, V. Mirjalili, S. Raschka: *Rank consistent ordinal regression for neural networks
   with application to age estimation*, Pattern Recognition Letters 140, 2020.
   https://doi.org/10.1016/j.patrec.2020.11.008
 - Code: https://github.com/Raschka-research-group/coral-cnn
 
-Weitere Quellen:
-
-- R. Rothe, R. Timofte, L. Van Gool: *DEX: Deep EXpectation of apparent age from a single image*, 2015.
-- Z. Zhang, Y. Song, H. Qi: *Age Progression/Regression by Conditional Adversarial Autoencoder*, CVPR 2017 (UTKFace).
-- J. Buolamwini, T. Gebru: *Gender Shades*, 2018.
-- K. He et al.: *Deep Residual Learning for Image Recognition*, CVPR 2016.
-
 Was aus fremden Quellen übernommen wurde, kennzeichnen wir im Code und im Mini-Paper.
 
 ## Hinweis zur Nutzung von KI-Werkzeugen
 
-Bei der Erstellung von Texten (z. B. dieser README) und bei der Strukturierung des Projekts
-haben wir Claude (Anthropic) als Hilfsmittel genutzt. Die Inhalte haben wir selbst
-überprüft und angepasst.
+Bei der Erstellung von Texten (z. B. dieser README), bei der Strukturierung des Projekts und
+beim Schreiben von Code haben wir Claude (Anthropic) als Hilfsmittel genutzt. Die Inhalte
+haben wir selbst überprüft und angepasst.
 
 ## Lizenz
 
