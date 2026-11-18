@@ -38,7 +38,7 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 - **Daten:** UTKFace (siehe Abschnitt Daten)
 - **Modell:** ResNet-50 mit ImageNet-Gewichten (Transfer Learning)
 - **Lernmethoden:** direkte Regression (1 Ausgang, L1-Loss) und DEX (101 Altersklassen,
-  Cross-Entropy, Alter als Erwartungswert)
+  Cross-Entropy, Alter als Erwartungswert). Die Demo nimmt den Mittelwert aus beiden.
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
@@ -120,7 +120,7 @@ python demo.py
 python -m streamlit run app.py
 ```
 
-Beide Demos brauchen den Checkpoint `models/regression_best.pt`.
+Beide Demos brauchen die Checkpoints `models/regression_best.pt` und `models/dex_best.pt`.
 
 Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
 

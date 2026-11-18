@@ -1,7 +1,8 @@
 """Demo im Browser (Streamlit): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
 Start: python -m streamlit run app.py
-Braucht den Checkpoint models/<MODE>_best.pt (vom Server herunterladen, nicht über GitHub).
+Braucht die Checkpoints models/regression_best.pt und models/dex_best.pt (vom Server
+herunterladen, nicht über GitHub).
 Auf Kardelens Laptop ruckelt das Bild im Browser, die Fenster-Version ist demo.py.
 """
 import sys
@@ -17,8 +18,8 @@ from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from predict import (CHECKPOINT, CROP_MARGIN, FOREHEAD, MODE, MODE_NAMES,  # noqa: E402
-                     MODEL_EVERY, SMOOTHING, age_range, estimate_age, load_model)
+from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
+                     SMOOTHING, age_range, estimate_age, load_models)
 
 BOX_COLOR = (107, 157, 31)  # gleiches Grün wie im Theme, OpenCV rechnet in BGR
 
@@ -52,9 +53,9 @@ def load_detector():
     return detect
 
 
-@st.cache_resource  # Modell nur einmal laden, nicht bei jedem Neuladen der Seite
-def get_model():
-    return load_model()
+@st.cache_resource  # Modelle nur einmal laden, nicht bei jedem Neuladen der Seite
+def get_models():
+    return load_models()
 
 
 def result_card(age, low, high):
@@ -74,7 +75,7 @@ def hint_card(title, text):
     return f'<div class="card"><div class="card-label">{title}</div><p class="hint">{text}</p></div>'
 
 
-def run_camera(frame_slot, result_slot, crop_slot, model, device):
+def run_camera(frame_slot, result_slot, crop_slot, models, device):
     detect = load_detector()
     recent = deque(maxlen=SMOOTHING)  # letzte Schätzungen für den Median
     last_estimate = 0.0
@@ -112,7 +113,7 @@ def run_camera(frame_slot, result_slot, crop_slot, model, device):
                 # Box kann am Bildrand leer werden
                 if face.size > 0 and now - last_estimate > MODEL_EVERY:
                     last_estimate = now
-                    recent.append(estimate_age(face, model, device))
+                    recent.append(estimate_age(face, models, device))
                     age = median(recent)  # Median: einzelne Ausreißer ziehen ihn kaum mit
                     low, high = age_range(age)
                     result_slot.markdown(result_card(round(age), low, high), unsafe_allow_html=True)
@@ -142,11 +143,12 @@ def main():
     st.markdown('<div class="title">KI-gestützte Altersvorhersage</div>', unsafe_allow_html=True)
     st.markdown('<div class="subtitle">Ein Gesicht. Eine KI. Eine Schätzung.</div>', unsafe_allow_html=True)
 
-    if not CHECKPOINT.is_file():
-        st.error(f"Checkpoint nicht gefunden: models/{CHECKPOINT.name}. "
-                 "Bitte vom Server herunterladen und in den Ordner models/ legen.")
+    missing = [c.name for c in CHECKPOINTS if not c.is_file()]
+    if missing:
+        st.error("Checkpoint nicht gefunden: " + ", ".join(f"models/{m}" for m in missing) +
+                 ". Bitte vom Server herunterladen und in den Ordner models/ legen.")
         st.stop()
-    model, device = get_model()
+    models, device = get_models()
 
     camera_col, result_col = st.columns([3, 2], gap="large")
     with camera_col:
@@ -157,13 +159,13 @@ def main():
         result_slot = st.empty()
         crop_slot = st.empty() if show_crop else None
         st.caption("Die Bilder werden nur live angezeigt und nicht gespeichert.")
-        st.caption(f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODE_NAMES[MODE]}), "
+        st.caption(f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODEL_NAME}), "
                    "trainiert auf UTKFace (Zhang, Song, Qi, CVPR 2017). "
                    "Die Altersspanne wird mit dem Alter breiter, weil das Modell bei Älteren "
                    "ungenauer ist.")
 
     if camera_on:
-        run_camera(frame_slot, result_slot, crop_slot, model, device)
+        run_camera(frame_slot, result_slot, crop_slot, models, device)
     else:
         frame_slot.markdown('<div class="camera-off">Die Kamera ist aus</div>', unsafe_allow_html=True)
         result_slot.markdown(
