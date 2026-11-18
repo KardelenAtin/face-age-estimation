@@ -102,11 +102,12 @@ Demo (Stand 17.11.2026):
   schlechter (20 % Rand: MAE 8,19 statt 5,77). Über den Demoweg ist der MAE 5,72, direkt auf
   den UTKFace-Bildern 5,06. Der grüne Rahmen ist nur fürs Anzeigen nach oben erweitert.
 - Altersspanne (Kardelen, 18.11., mit Vipusiny noch bestätigen): wächst mit dem geschätzten
-  Alter. Halbbreite pro 10-Jahres-Gruppe = 80-%-Quantil der Val-Fehler, mindestens 2,5 Jahre
-  (Spanne ab 5 Jahren), mit dem Alter nicht wieder schmaler, linear zwischen den Gruppen
-  (HALFWIDTH und age_range in src/predict.py). Auf Val: ca. 85 % Treffer, Breite bei Kindern
-  ca. 5 Jahre, bei 20-29 ca. 15, ab 40 ca. 20-25 Jahre. Eine feste Spanne von 3 Jahren hätte
-  nur 28 % getroffen. evaluate.py muss für die Trefferquote auf dem Testset genauso rechnen.
+  Alter, von Hand festgelegt. Spanne 5 Jahre bei Kindern, ca. 8 Jahre bei 20-Jährigen, bis
+  15 Jahre bei Älteren, linear zwischen den Gruppen (HALFWIDTH und age_range in
+  src/predict.py, für Regression und DEX gleich). Auf Val: ca. 66 % Treffer (DEX 65 %).
+  Verworfen: 80 % pro Gruppe (85 % Treffer, aber 13 Jahre Spanne bei 20-Jährigen, wirkte zu
+  ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
+  Trefferquote auf dem Testset genauso rechnen.
 - Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
   OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
