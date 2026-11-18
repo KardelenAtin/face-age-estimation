@@ -159,7 +159,8 @@ def main():
         st.caption("Die Bilder werden nur live angezeigt und nicht gespeichert.")
         st.caption(f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODE_NAMES[MODE]}), "
                    "trainiert auf UTKFace (Zhang, Song, Qi, CVPR 2017). "
-                   "Die Altersspanne ist noch vorläufig.")
+                   "Die Altersspanne wird mit dem Alter breiter, weil das Modell bei Älteren "
+                   "ungenauer ist.")
 
     if camera_on:
         run_camera(frame_slot, result_slot, crop_slot, model, device)

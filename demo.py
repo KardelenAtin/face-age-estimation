@@ -66,7 +66,8 @@ class AgeDemo:
 
         info = ("Die Bilder werden nur live angezeigt und nicht gespeichert.\n"
                 f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODE_NAMES[MODE]}), trainiert "
-                "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne ist noch vorläufig.")
+                "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne wird mit dem Alter "
+                "breiter, weil das Modell bei Älteren ungenauer ist.")
         tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
                  justify="left").pack(side="bottom", fill="x", padx=40, pady=(0, 16))
 

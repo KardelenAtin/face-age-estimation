@@ -3,6 +3,7 @@
 Hier steht alles, was beide Demos gleich machen sollen, damit nichts doppelt im Code ist.
 """
 import cv2
+import numpy as np
 import torch
 from PIL import Image
 
@@ -14,8 +15,16 @@ from train import MODELS_DIR, get_device
 MODE = "regression"
 MODE_NAMES = {"regression": "Regression", "dex": "DEX"}
 CHECKPOINT = MODELS_DIR / f"{MODE}_best.pt"
-# VORLÄUFIG wie in evaluate.py: Vorhersage +/- 80-%-Quantil der Val-Fehler (Lauf vom 07.11.)
-HALFWIDTH = {"regression": 8.1, "dex": 8.4}
+# Altersspanne wächst mit dem Alter, weil das Modell bei Älteren ungenauer ist.
+# Halbbreite pro 10-Jahres-Gruppe des GESCHÄTZTEN Alters: 80-%-Quantil der Val-Fehler (Lauf vom
+# 18.11.), auf 0,5 aufgerundet, mindestens 2,5 Jahre (Spanne also mindestens 5 Jahre breit) und
+# mit dem Alter nicht wieder schmaler, weil es bei sehr Alten nur wenige Bilder gibt.
+# Zwischen den Gruppenmitten wird linear übergegangen, damit die Spanne nicht springt.
+GROUP_CENTERS = [5, 15, 25, 35, 45, 55, 65, 75, 85]
+HALFWIDTH = {
+    "regression": [2.5, 6.5, 6.5, 9.5, 12.0, 12.0, 12.0, 12.0, 12.0],
+    "dex": [2.5, 6.5, 6.5, 9.5, 12.5, 12.5, 12.5, 12.5, 13.5],
+}
 
 # UTKFace-Bilder haben nur ca. 5 % Rand um die MediaPipe-Box (an 500 Bildern gemessen),
 # mehr Rand macht die Schätzung deutlich schlechter (an 200 Val-Bildern getestet)
@@ -47,8 +56,10 @@ def estimate_age(face_bgr, model, device):
     return float(predict_age(model(x), MODE)[0])
 
 
-def age_range(age):
-    """Altersspanne als ganze Zahlen, für die Anzeige auf 0 bis 100 begrenzt."""
-    low = max(round(age - HALFWIDTH[MODE]), 0)
-    high = min(round(age + HALFWIDTH[MODE]), 100)
+def age_range(age, mode=MODE):
+    """Altersspanne als ganze Zahlen, für die Anzeige auf 0 bis 100 begrenzt.
+    Trifft auf den Val-Daten in ca. 85 % der Fälle (Regression und DEX)."""
+    halfwidth = np.interp(age, GROUP_CENTERS, HALFWIDTH[mode])
+    low = max(round(age - halfwidth), 0)
+    high = min(round(age + halfwidth), 100)
     return low, high
