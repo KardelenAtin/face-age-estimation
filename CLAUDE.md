@@ -131,6 +131,11 @@ bis Mitte Dezember, was danach kommt, nur noch ins Paper.
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
+Aufteilung dafür (18.11., mit Vipusiny noch abstimmen):
+- Vipusiny: Trainingsläufe auf dem Server, dafür train.py und model.py (--seed, Augmentation,
+  Weight Decay, EfficientNet, CORAL).
+- Kardelen: Auswertung, dafür evaluate.py ab jetzt bei Kardelen (Testzahlen, Ergebnistabelle,
+  MAE nach Altersgruppe, Trefferquote der Altersspanne, Diagramme für Poster und Paper).
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
