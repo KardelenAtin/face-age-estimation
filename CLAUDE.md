@@ -34,7 +34,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [x] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
   Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen)
 - [ ] src/export_onnx.py (Kardelen), nur falls die Demo mit PyTorch zu langsam ist
-- [ ] Demo (Kardelen) mit Webcam, Alter und Altersspanne und dem Mitmach-Spiel
+- [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne und dem Mitmach-Spiel
   (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
 - [x] README (Kardelen), bei Änderungen aktuell halten
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
@@ -58,9 +58,11 @@ Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für 
   src/train.py.
 - Kardelen: ONNX-Export, Demo mit Mitmach-Spiel (Technik noch offen), README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
-- Vipusiny: Training auf dem Server, src/evaluate.py.
+- Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
   Poster: Methode, Ergebnisse, Fazit.
+- Experimente und Trainingsläufe teilen wir gleich auf, siehe "Aufteilung dafür" im
+  Experimentplan.
 - Jede Datei hat eine Hauptverantwortliche. Änderungen an der Datei der anderen laufen
   über deren Branch oder Pull Request, nicht direkt.
 - Jeden Pull Request prüft die andere, damit beide den Code in Grundzügen erklären können.
@@ -110,6 +112,12 @@ Demo (Stand 18.11.2026):
   Verworfen: 80 % pro Gruppe (85 % Treffer, aber 13 Jahre Spanne bei 20-Jährigen, wirkte zu
   ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
   Trefferquote auf dem Testset genauso rechnen.
+- Problem (Vipusiny, 19.11., auf dem Mac getestet): demo.py läuft, aber das Alter ändert
+  sich ständig, weil nur der Median der letzten 7 Schätzungen (ca. 2 s) angezeigt wird.
+  Idee: Messphase von ca. 5 s ("Wird gemessen ..."), danach den Median aller Schätzungen
+  als festes Alter anzeigen, bis das Gesicht ca. 1 s weg ist. Passt auch zum Mitmach-Spiel.
+  Dauer als Einstellung in src/predict.py, damit demo.py und app.py gleich rechnen.
+  app.py auf dem Mac noch nicht getestet.
 - Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
   OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
@@ -131,11 +139,22 @@ bis Mitte Dezember, was danach kommt, nur noch ins Paper.
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
-Aufteilung dafür (18.11., mit Vipusiny noch abstimmen):
-- Vipusiny: Trainingsläufe auf dem Server, dafür train.py und model.py (--seed, Augmentation,
-  Weight Decay, EfficientNet, CORAL).
-- Kardelen: Auswertung, dafür evaluate.py ab jetzt bei Kardelen (Testzahlen, Ergebnistabelle,
-  MAE nach Altersgruppe, Trefferquote der Altersspanne, Diagramme für Poster und Paper).
+Aufteilung dafür (Vorschlag 19.11., ersetzt den vom 18.11., mit Kardelen noch abstimmen).
+Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
+- Vipusiny:
+  - evaluate.py: Testzahlen, Ergebnistabelle, MAE nach Altersgruppe, Diagramme für Poster
+    und Paper. Altersspanne auf age_range aus src/predict.py umstellen, damit die
+    Trefferquote genauso gerechnet wird wie in der Demo.
+  - Schritt 2: --seed in train.py, je 3 Seeds für Regression und DEX trainieren.
+  - Schritt 5: CORAL (in model.py, --mode coral), trainieren und auswerten.
+  - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
+- Kardelen:
+  - Demo: festes Alter nach der Messphase (siehe "Demo") und Mitmach-Spiel.
+  - Schritt 3: Runde gegen Überanpassung (Weight Decay, sinkende Lernrate) und
+    Webcam-Augmentation, für beide Modi trainieren.
+  - Schritt 4: EfficientNet-B0 (in model.py, --arch in train.py), trainieren.
+- train.py und model.py ändern dann beide: jede Änderung auf eigenem Branch, die andere
+  prüft den Pull Request. Ausgewertet wird alles mit evaluate.py, damit es vergleichbar ist.
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
