@@ -1,7 +1,8 @@
 """Demo als Fenster (Tkinter): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
 Start: python demo.py   (Vollbild an/aus: F11, Beenden: Esc)
-Braucht den Checkpoint models/<MODE>_best.pt (vom Server herunterladen, nicht über GitHub).
+Braucht die Checkpoints models/regression_best.pt und models/dex_best.pt (vom Server
+herunterladen, nicht über GitHub).
 Tkinter statt Streamlit, weil das Kamerabild im Browser auf Kardelens Laptop geruckelt hat.
 """
 import sys
@@ -19,8 +20,8 @@ from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from predict import (CHECKPOINT, CROP_MARGIN, FOREHEAD, MODE, MODE_NAMES,  # noqa: E402
-                     MODEL_EVERY, SMOOTHING, age_range, estimate_age, load_model)
+from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
+                     SMOOTHING, age_range, estimate_age, load_models)
 
 # gleiche Farben wie in der Streamlit-Version
 BG, CARD, TEXT, MUTED, GREEN, TRACK = "#F5F7FA", "#FFFFFF", "#14304F", "#5B6F85", "#1F9D6B", "#E8EDF3"
@@ -33,7 +34,7 @@ class AgeDemo:
     def __init__(self, root):
         self.root = root
         self.detect, _, self.close_detector = make_detector()
-        self.model, self.device = load_model()
+        self.models, self.device = load_models()
 
         self.cap = cv2.VideoCapture(0)  # 0 = erste Kamera
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -46,6 +47,7 @@ class AgeDemo:
         self.latest_face = None  # neuester Gesichtsausschnitt, kommt von der Kamera-Schleife
         self.result = None  # (alter, untere, obere Grenze), kommt vom Modell-Thread
         self.running = True
+        self.after_id = None  # nächster geplanter Aufruf von update_frame
 
         self.build_ui()
         if not self.cap.isOpened():
@@ -65,7 +67,7 @@ class AgeDemo:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         info = ("Die Bilder werden nur live angezeigt und nicht gespeichert.\n"
-                f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODE_NAMES[MODE]}), trainiert "
+                f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODEL_NAME}), trainiert "
                 "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne wird mit dem Alter "
                 "breiter, weil das Modell bei Älteren ungenauer ist.")
         tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
@@ -121,7 +123,7 @@ class AgeDemo:
             if face is None:
                 recent.clear()  # kein Gesicht: neue Person, alte Schätzungen nicht mitzählen
             else:
-                recent.append(estimate_age(face, self.model, self.device))
+                recent.append(estimate_age(face, self.models, self.device))
                 age = median(recent)  # Median: einzelne Ausreißer ziehen ihn kaum mit
                 with self.lock:
                     self.result = (round(age), *age_range(age))
@@ -138,7 +140,7 @@ class AgeDemo:
             if self.fails > 30:
                 self.show_message("Kamera", "Die Kamera liefert keine Bilder.")
                 return
-            self.root.after(100, self.update_frame)
+            self.after_id = self.root.after(100, self.update_frame)
             return
         self.fails = 0
 
@@ -169,7 +171,7 @@ class AgeDemo:
             self.show_message("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen.")
 
         self.show_frame(frame)
-        self.root.after(1, self.update_frame)
+        self.after_id = self.root.after(1, self.update_frame)
 
     def show_frame(self, frame):
         # Bild so groß wie möglich, aber neben der Karte und zwischen Überschrift und Fußzeile
@@ -213,14 +215,17 @@ class AgeDemo:
 
     def close(self, event=None):
         self.running = False
+        if self.after_id is not None:  # geplanten Aufruf abbrechen, sonst meldet Tkinter einen Fehler
+            self.root.after_cancel(self.after_id)
         self.cap.release()
         self.close_detector()
         self.root.destroy()
 
 
 def main():
-    if not CHECKPOINT.is_file():
-        raise SystemExit(f"Checkpoint nicht gefunden: {CHECKPOINT}\n"
+    missing = [str(c) for c in CHECKPOINTS if not c.is_file()]
+    if missing:
+        raise SystemExit("Checkpoint nicht gefunden: " + ", ".join(missing) + "\n"
                          "Bitte vom Server herunterladen und in den Ordner models/ legen.")
     try:  # Windows: scharfe Schrift auf hochauflösenden Bildschirmen statt verschwommen hochskaliert
         import ctypes

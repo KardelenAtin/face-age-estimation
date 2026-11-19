@@ -88,23 +88,25 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
-Demo (Stand 17.11.2026):
+Demo (Stand 18.11.2026):
 - Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
-- Beide nutzen src/predict.py: Modell laden, estimate_age, age_range und alle Einstellungen
-  (MODE, Zuschnitt, Glättung). Echtes Modell mit PyTorch: models/regression_best.pt (MODE in
-  src/predict.py, Wahl nach Val-MAE, noch gemeinsam bestätigen), gleiche Vorverarbeitung wie im
-  Training (make_transform in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
-- demo.py rechnet das Modell in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
-  einer Fake-Kamera (30 Bilder/s) gemessen: 29,7 Bilder/s, längste Pause 45 ms.
+- Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
+  (MODES, Zuschnitt, Glättung). Die Demo nimmt den Mittelwert aus Regression und DEX
+  (models/regression_best.pt und models/dex_best.pt): Val-MAE 4,78 statt 4,94 (Regression)
+  und 5,12 (DEX), ohne neues Training. Gleiche Vorverarbeitung wie im Training (make_transform
+  in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
+- demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
+  einer Fake-Kamera (30 Bilder/s) gemessen: 29,5 Bilder/s, längste Pause 49 ms, auch mit
+  beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU).
 - Zuschnitt fürs Modell mit 5 % Rand: an 200 Val-Bildern getestet, größere Ränder sind deutlich
   schlechter (20 % Rand: MAE 8,19 statt 5,77). Über den Demoweg ist der MAE 5,72, direkt auf
   den UTKFace-Bildern 5,06. Der grüne Rahmen ist nur fürs Anzeigen nach oben erweitert.
 - Altersspanne (Kardelen, 18.11., mit Vipusiny noch bestätigen): wächst mit dem geschätzten
   Alter, von Hand festgelegt. Spanne 5 Jahre bei Kindern, ca. 8 Jahre bei 20-Jährigen, bis
   15 Jahre bei Älteren, linear zwischen den Gruppen (HALFWIDTH und age_range in
-  src/predict.py, für Regression und DEX gleich). Auf Val: ca. 66 % Treffer (DEX 65 %).
+  src/predict.py). Auf Val: ca. 68 % Treffer mit der Kombination (Regression 66 %, DEX 65 %).
   Verworfen: 80 % pro Gruppe (85 % Treffer, aber 13 Jahre Spanne bei 20-Jährigen, wirkte zu
   ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
   Trefferquote auf dem Testset genauso rechnen.
@@ -113,10 +115,23 @@ Demo (Stand 17.11.2026):
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
   Streamlit an den Browser.
 
-Wenn wir später Neues ausprobieren (CORAL, EfficientNet, ViT, zweiter Datensatz):
-- Erst wenn der Kern steht. Reihenfolge: CORAL, EfficientNet, ViT, zweiter Datensatz nur als
-  Test ohne neues Training. Fürs Poster müssen die Ergebnisse bis Mitte Dezember da sein,
-  spätere können noch ins Paper.
+Experimentplan (Stand 18.11., wir haben Zeit, aber nichts Unnötiges):
+Ziel ist eine Ergebnistabelle, die die Forschungsfrage beantwortet: Zeilen = Architektur x
+Lernmethode, Spalten = MAE (Mittelwert +/- Streuung über Seeds), MAE nach Altersgruppe,
+Parameter, Zeit pro Bild. Dazu ein Diagramm "MAE nach Altersgruppe" pro Methode. Fürs Poster
+bis Mitte Dezember, was danach kommt, nur noch ins Paper.
+1. [x] Kombination Regression + DEX (Mittelwert): Val-MAE 4,78, ohne Training, in der Demo.
+2. [ ] Mehrere Seeds (3 pro Methode): nötig, sonst ist der Unterschied Regression/DEX
+   (0,18 Jahre) nicht belastbar. Braucht --seed in train.py, nur fürs Training, Split bleibt 42.
+3. [ ] Eine Trainingsrunde gegen Überanpassung (Weight Decay, sinkende Lernrate) und mit
+   Augmentation, die wie Webcam-Bilder aussieht (Unschärfe, Licht, leichte Drehung, anderer
+   Ausschnitt). Für beide Modi gleich, danach mit Seeds wiederholen.
+4. [ ] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
+5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
+6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
+7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
+   auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
+Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
 - Neue Modelle kommen in src/model.py (--arch in train.py, --mode coral), aber erst wenn wir
