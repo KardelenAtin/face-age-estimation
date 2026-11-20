@@ -134,27 +134,41 @@ bis Mitte Dezember, was danach kommt, nur noch ins Paper.
 3. [ ] Eine Trainingsrunde gegen Überanpassung (Weight Decay, sinkende Lernrate) und mit
    Augmentation, die wie Webcam-Bilder aussieht (Unschärfe, Licht, leichte Drehung, anderer
    Ausschnitt). Für beide Modi gleich, danach mit Seeds wiederholen.
+   Stand 20.11.: Augmentation fertig in src/dataset.py, make_transform(train, augment="webcam")
+   und UTKFaceDataset(..., augment=...); "basic" ist wie bisher. Fehlt noch in train.py
+   (Vipusiny, siehe Aufteilung), dann trainiert Kardelen.
 4. [ ] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
-Aufteilung dafür (Vorschlag 19.11., ersetzt den vom 18.11., mit Kardelen noch abstimmen).
+Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
+jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
 - Vipusiny:
   - evaluate.py: Testzahlen, Ergebnistabelle, MAE nach Altersgruppe, Diagramme für Poster
     und Paper. Altersspanne auf age_range aus src/predict.py umstellen, damit die
     Trefferquote genauso gerechnet wird wie in der Demo.
-  - Schritt 2: --seed in train.py, je 3 Seeds für Regression und DEX trainieren.
+  - Für Schritt 3 in train.py (damit Kardelen trainieren kann):
+    - --augment basic|webcam an UTKFaceDataset durchreichen (Standard basic = wie bisher)
+    - --weight-decay (torch.optim.AdamW, mit 0 wie Adam bisher)
+    - --lr-schedule none|cosine (CosineAnnealingLR über die Epochen)
+    - --run-name als Zusatz im Dateinamen, damit alte Checkpoints nicht überschrieben werden
+    - Verlauf pro Epoche als CSV (z. B. models/<name>_log.csv, in die .gitignore eintragen)
+  - Für Schritt 4: --arch resnet50|efficientnet_b0 in model.py und train.py.
+  - Schritt 2: --seed in train.py, je 3 Seeds für Regression und DEX trainieren, erst nach
+    Schritt 3, damit die Seeds auf der endgültigen Einstellung laufen.
   - Schritt 5: CORAL (in model.py, --mode coral), trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
 - Kardelen:
   - Demo: festes Alter nach der Messphase (siehe "Demo") und Mitmach-Spiel.
-  - Schritt 3: Runde gegen Überanpassung (Weight Decay, sinkende Lernrate) und
-    Webcam-Augmentation, für beide Modi trainieren.
-  - Schritt 4: EfficientNet-B0 (in model.py, --arch in train.py), trainieren.
-- train.py und model.py ändern dann beide: jede Änderung auf eigenem Branch, die andere
-  prüft den Pull Request. Ausgewertet wird alles mit evaluate.py, damit es vergleichbar ist.
+  - Schritt 3: Webcam-Augmentation in src/dataset.py (fertig), dann beide Modi auf dem
+    Server trainieren (--augment webcam --weight-decay 1e-4 --lr-schedule cosine) und mit den
+    alten Läufen vergleichen (Val-MAE 4,94 / 5,12).
+  - Schritt 4: EfficientNet-B0 auf dem Server trainieren und vergleichen, sobald --arch da ist.
+- Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
+  hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
+  vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.

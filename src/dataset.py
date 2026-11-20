@@ -75,13 +75,25 @@ def save_split_csv(splits, path):
                 writer.writerow([e["file"], e["age"], e["gender"], e["ethnicity"], split_name])
 
 
-def make_transform(train=False):
-    """Vorverarbeitung für ein PIL-Bild. Die Demo (app.py) nutzt dieselbe wie das Training."""
+def make_transform(train=False, augment="basic"):
+    """Vorverarbeitung für ein PIL-Bild. Die Demos nutzen dieselbe wie das Training.
+    augment: "basic" wie bei den ersten Läufen, "webcam" stärker, damit das Modell mit
+    Webcam-Bildern (anderes Licht, Winkel, Unschärfe) besser zurechtkommt."""
     steps = [transforms.Resize((IMG_SIZE, IMG_SIZE))]
-    if train:  # Augmentation nur beim Training, Val und Test bleiben unverändert
+    if train and augment == "basic":  # Augmentation nur beim Training, Val und Test bleiben unverändert
         steps += [
             transforms.RandomHorizontalFlip(),
             transforms.ColorJitter(brightness=0.2, contrast=0.2),
+        ]
+    elif train and augment == "webcam":
+        steps += [
+            transforms.RandomHorizontalFlip(),
+            # leicht gedreht, verschoben und gezoomt, wie ein Gesicht vor der Webcam
+            transforms.RandomAffine(degrees=10, translate=(0.05, 0.05), scale=(0.9, 1.1)),
+            # anderes Licht und andere Kamerafarben
+            transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.2),
+            # manchmal unscharf, wie bei Bewegung oder einer schlechten Webcam
+            transforms.RandomApply([transforms.GaussianBlur(kernel_size=5, sigma=(0.1, 1.5))], p=0.3),
         ]
     steps += [
         transforms.ToTensor(),  # PIL (0..255) -> Tensor (0..1), Form 3 x H x W
@@ -93,10 +105,10 @@ def make_transform(train=False):
 class UTKFaceDataset(Dataset):
     """Gibt pro Eintrag (Bild als Tensor, Alter als float, Geschlecht als int) zurück."""
 
-    def __init__(self, data_dir, entries, train=False):
+    def __init__(self, data_dir, entries, train=False, augment="basic"):
         self.data_dir = Path(data_dir)
         self.entries = entries
-        self.transform = make_transform(train)
+        self.transform = make_transform(train, augment)
 
     def __len__(self):
         return len(self.entries)
