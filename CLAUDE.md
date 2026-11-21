@@ -37,6 +37,12 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne und dem Mitmach-Spiel
   (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
 - [x] README (Kardelen), bei Änderungen aktuell halten
+- [ ] CI (Vipusiny, 21.11.): GitHub Actions, läuft bei jedem Pull Request. Prüft, dass alle
+  .py-Dateien ohne Fehler laden (python -m compileall), und kleine Tests ohne Daten mit
+  unittest aus der Standardbibliothek (kein neues Paket), z. B. parse_name, fester Split mit
+  Seed 42, make_transform (basic und webcam), age_range, später die Messphase (Measurement).
+  torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
+  weil Daten und Checkpoints nicht im Repo liegen. Tests z. B. in tests/test_basics.py.
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
