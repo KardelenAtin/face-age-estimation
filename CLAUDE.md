@@ -175,6 +175,18 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
+Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
+1. bis ca. 25.11.: Vipusiny baut die Optionen für Schritt 3 in train.py ein (PR an Kardelen).
+   Kardelen wartet darauf, prüft und mergt den PR, arbeitet nebenbei an ihren Poster-Teilen.
+2. ca. 26.-28.11.: Kardelen trainiert Schritt 3 auf dem Server und vergleicht mit 4,94 / 5,12.
+   Danach gemeinsam entscheiden, ob das die neue Einstellung für alle weiteren Läufe wird.
+   Vipusiny baut --arch (EfficientNet) und die CI.
+3. ca. 1.-7.12.: Vipusiny trainiert die Seeds (mit der Einstellung aus 2.), Kardelen trainiert
+   EfficientNet. Gleicher Workspace und gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
+4. bis ca. 12.12.: Vipusiny erweitert evaluate.py und macht CORAL, Kardelen macht die Messphase
+   in der Demo fertig (liegt bei ihr im Stash) und das Mitmach-Spiel.
+5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
+6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
