@@ -1,7 +1,7 @@
 """Demo als Fenster (Tkinter): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
 Start: python demo.py   (Vollbild an/aus: F11, Beenden: Esc)
-Braucht die Checkpoints models/regression_best.pt und models/dex_best.pt (vom Server
+Braucht die Checkpoints aus src/predict.py, z. B. models/regression_webcam_wd_best.pt (vom Server
 herunterladen, nicht über GitHub).
 Tkinter statt Streamlit, weil das Kamerabild im Browser auf Kardelens Laptop geruckelt hat.
 """

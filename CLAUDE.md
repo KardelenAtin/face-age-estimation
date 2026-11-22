@@ -101,10 +101,11 @@ Demo (Stand 18.11.2026):
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
-  (MODES, Zuschnitt, Glättung). Die Demo nimmt den Mittelwert aus Regression und DEX
-  (models/regression_best.pt und models/dex_best.pt): Val-MAE 4,78 statt 4,94 (Regression)
-  und 5,12 (DEX), ohne neues Training. Gleiche Vorverarbeitung wie im Training (make_transform
-  in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
+  (MODES, RUN_NAME, Zuschnitt, Glättung). Die Demo nimmt den Mittelwert aus Regression und DEX
+  mit den Checkpoints aus Schritt 3 (models/regression_webcam_wd_best.pt und
+  models/dex_webcam_wd_best.pt, seit 22.11.): Val-MAE 4,62 (Regression allein 4,71, DEX 4,95).
+  Mit den ersten Läufen waren es 4,78 (4,94 / 5,12). Gleiche Vorverarbeitung wie im Training
+  (make_transform in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
   einer Fake-Kamera (30 Bilder/s) gemessen: 29,5 Bilder/s, längste Pause 49 ms, auch mit
   beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU).
@@ -114,7 +115,8 @@ Demo (Stand 18.11.2026):
 - Altersspanne (Kardelen, 18.11., mit Vipusiny noch bestätigen): wächst mit dem geschätzten
   Alter, von Hand festgelegt. Spanne 5 Jahre bei Kindern, ca. 8 Jahre bei 20-Jährigen, bis
   15 Jahre bei Älteren, linear zwischen den Gruppen (HALFWIDTH und age_range in
-  src/predict.py). Auf Val: ca. 68 % Treffer mit der Kombination (Regression 66 %, DEX 65 %).
+  src/predict.py). Auf Val: ca. 69 % Treffer mit der Kombination aus Schritt 3 (Regression
+  69 %, DEX 67 %), mit den ersten Läufen waren es 68 %.
   Verworfen: 80 % pro Gruppe (85 % Treffer, aber 13 Jahre Spanne bei 20-Jährigen, wirkte zu
   ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
   Trefferquote auf dem Testset genauso rechnen.
@@ -134,9 +136,16 @@ Ziel ist eine Ergebnistabelle, die die Forschungsfrage beantwortet: Zeilen = Arc
 Lernmethode, Spalten = MAE (Mittelwert +/- Streuung über Seeds), MAE nach Altersgruppe,
 Parameter, Zeit pro Bild. Dazu ein Diagramm "MAE nach Altersgruppe" pro Methode. Fürs Poster
 bis Mitte Dezember, was danach kommt, nur noch ins Paper.
+Vorschlag Kardelen (22.11., mit Vipusiny klären): nicht mehr so viel trainieren. Nur noch
+die neuen Modelle je einmal trainieren (EfficientNet-B0 mit der besten Methode, CORAL auf
+ResNet-50), mit der Einstellung aus Schritt 3, und danach testen. Keine Wiederholungen mit
+Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig formulieren
+("in unseren Läufen"), weil die Unterschiede klein sind.
 1. [x] Kombination Regression + DEX (Mittelwert): Val-MAE 4,78, ohne Training, in der Demo.
-2. [ ] Mehrere Seeds (3 pro Methode): nötig, sonst ist der Unterschied Regression/DEX
-   (0,18 Jahre) nicht belastbar. Braucht --seed in train.py, nur fürs Training, Split bleibt 42.
+   Mit den Checkpoints aus Schritt 3: 4,62.
+2. [ ] Mehrere Seeds (3 pro Methode): OPTIONAL, nur wenn am Ende Zeit bleibt (siehe Vorschlag
+   oben). Ohne Seeds ist der Unterschied Regression/DEX nicht belastbar. Bräuchte --seed in
+   train.py, nur fürs Training, Split bleibt 42.
 3. [x] Eine Trainingsrunde gegen Überanpassung (Weight Decay, sinkende Lernrate) und mit
    Augmentation, die wie Webcam-Bilder aussieht (Unschärfe, Licht, leichte Drehung, anderer
    Ausschnitt). Für beide Modi gleich.
@@ -146,7 +155,8 @@ bis Mitte Dezember, was danach kommt, nur noch ins Paper.
    (Train-Loss 0,8). Vorschlag: diese Einstellung ab jetzt für alle weiteren Läufe nehmen
    (mit Vipusiny bestätigen).
    Checkpoints models/regression_webcam_wd_best.pt und models/dex_webcam_wd_best.pt, Verlauf
-   in models/*_webcam_wd_log.csv (auf dem Server). Die Demo nutzt noch die alten Checkpoints.
+   in models/*_webcam_wd_log.csv (auf dem Server). Die Demo nutzt sie seit 22.11.
+   (RUN_NAME in src/predict.py), Kombination auf Val 4,62.
 4. [ ] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
@@ -166,8 +176,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     - --run-name als Zusatz im Dateinamen, damit alte Checkpoints nicht überschrieben werden
     - Verlauf pro Epoche als CSV (z. B. models/<name>_log.csv, in die .gitignore eintragen)
   - Für Schritt 4: --arch resnet50|efficientnet_b0 in model.py und train.py.
-  - Schritt 2: --seed in train.py, je 3 Seeds für Regression und DEX trainieren, erst nach
-    Schritt 3, damit die Seeds auf der endgültigen Einstellung laufen.
+  - Schritt 2 (optional, siehe Vorschlag oben): --seed in train.py, je 3 Seeds für Regression
+    und DEX trainieren, nur wenn am Ende Zeit bleibt.
   - Schritt 5: CORAL (in model.py, --mode coral), trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
 - Kardelen:
@@ -178,14 +188,13 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
 Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
-1. bis ca. 25.11.: Vipusiny baut die Optionen für Schritt 3 in train.py ein (PR an Kardelen).
-   Kardelen wartet darauf, prüft und mergt den PR, arbeitet nebenbei an ihren Poster-Teilen.
-2. ca. 26.-28.11.: Kardelen trainiert Schritt 3 auf dem Server und vergleicht mit 4,94 / 5,12.
-   Danach gemeinsam entscheiden, ob das die neue Einstellung für alle weiteren Läufe wird.
-   Vipusiny baut --arch (EfficientNet) und die CI.
-3. ca. 1.-7.12.: Vipusiny trainiert die Seeds (mit der Einstellung aus 2.), Kardelen trainiert
-   EfficientNet. Gleicher Workspace und gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
-4. bis ca. 12.12.: Vipusiny erweitert evaluate.py und macht CORAL, Kardelen macht die Messphase
+1. [x] 22.11.: Vipusiny hat die Optionen für Schritt 3 in train.py eingebaut (PR #22).
+2. [x] 22.11.: Kardelen hat Schritt 3 trainiert (Regression 4,71, DEX 4,95), die Demo nutzt die
+   neuen Checkpoints. Vipusiny baut als Nächstes --arch (EfficientNet) und die CI.
+3. ca. 1.-7.12.: Kardelen trainiert EfficientNet, Vipusiny trainiert CORAL (beide einmal, mit der
+   Einstellung aus Schritt 3). Seeds nur, wenn am Ende Zeit bleibt. Gleicher Workspace und
+   gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
+4. bis ca. 12.12.: Vipusiny erweitert evaluate.py, Kardelen macht die Messphase
    in der Demo fertig (liegt bei ihr im Stash) und das Mitmach-Spiel.
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.

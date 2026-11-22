@@ -1,7 +1,7 @@
 """Demo im Browser (Streamlit): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
 Start: python -m streamlit run app.py
-Braucht die Checkpoints models/regression_best.pt und models/dex_best.pt (vom Server
+Braucht die Checkpoints aus src/predict.py, z. B. models/regression_webcam_wd_best.pt (vom Server
 herunterladen, nicht über GitHub).
 Auf Kardelens Laptop ruckelt das Bild im Browser, die Fenster-Version ist demo.py.
 """
