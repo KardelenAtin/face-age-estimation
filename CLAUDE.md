@@ -137,12 +137,16 @@ bis Mitte Dezember, was danach kommt, nur noch ins Paper.
 1. [x] Kombination Regression + DEX (Mittelwert): Val-MAE 4,78, ohne Training, in der Demo.
 2. [ ] Mehrere Seeds (3 pro Methode): nötig, sonst ist der Unterschied Regression/DEX
    (0,18 Jahre) nicht belastbar. Braucht --seed in train.py, nur fürs Training, Split bleibt 42.
-3. [ ] Eine Trainingsrunde gegen Überanpassung (Weight Decay, sinkende Lernrate) und mit
+3. [x] Eine Trainingsrunde gegen Überanpassung (Weight Decay, sinkende Lernrate) und mit
    Augmentation, die wie Webcam-Bilder aussieht (Unschärfe, Licht, leichte Drehung, anderer
-   Ausschnitt). Für beide Modi gleich, danach mit Seeds wiederholen.
-   Stand 20.11.: Augmentation fertig in src/dataset.py, make_transform(train, augment="webcam")
-   und UTKFaceDataset(..., augment=...); "basic" ist wie bisher. Fehlt noch in train.py
-   (Vipusiny, siehe Aufteilung), dann trainiert Kardelen.
+   Ausschnitt). Für beide Modi gleich.
+   Ergebnis (Kardelen, 22.11., Server, 20 Epochen, --augment webcam --weight-decay 1e-4
+   --lr-schedule cosine --run-name webcam_wd): Val-MAE Regression 4,71 (Epoche 17, vorher
+   4,94), DEX 4,95 (vorher 5,12). Beide besser, DEX lernt aber weiter stark auswendig
+   (Train-Loss 0,8). Vorschlag: diese Einstellung ab jetzt für alle weiteren Läufe nehmen
+   (mit Vipusiny bestätigen).
+   Checkpoints models/regression_webcam_wd_best.pt und models/dex_webcam_wd_best.pt, Verlauf
+   in models/*_webcam_wd_log.csv (auf dem Server). Die Demo nutzt noch die alten Checkpoints.
 4. [ ] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
@@ -168,9 +172,7 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
 - Kardelen:
   - Demo: festes Alter nach der Messphase (siehe "Demo") und Mitmach-Spiel.
-  - Schritt 3: Webcam-Augmentation in src/dataset.py (fertig), dann beide Modi auf dem
-    Server trainieren (--augment webcam --weight-decay 1e-4 --lr-schedule cosine) und mit den
-    alten Läufen vergleichen (Val-MAE 4,94 / 5,12).
+  - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: EfficientNet-B0 auf dem Server trainieren und vergleichen, sobald --arch da ist.
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
