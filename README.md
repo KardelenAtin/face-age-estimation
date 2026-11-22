@@ -120,7 +120,9 @@ python demo.py
 python -m streamlit run app.py
 ```
 
-Beide Demos brauchen die Checkpoints `models/regression_best.pt` und `models/dex_best.pt`.
+Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` und
+`models/dex_webcam_wd_best.pt` (trainiert mit `--augment webcam --weight-decay 1e-4
+--lr-schedule cosine --run-name webcam_wd`).
 
 Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
 

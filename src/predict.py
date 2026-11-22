@@ -11,18 +11,23 @@ from dataset import make_transform
 from model import build_model, predict_age
 from train import MODELS_DIR, get_device
 
-# Regression und DEX kombiniert: Mittelwert beider Schätzungen, ohne neues Training.
-# Val-MAE 4,78 statt 4,94 (nur Regression) und 5,12 (nur DEX), Lauf vom 18.11.
+# Regression und DEX kombiniert: Mittelwert beider Schätzungen. Val-MAE 4,62 statt 4,71
+# (nur Regression) und 4,95 (nur DEX), mit den Checkpoints aus Schritt 3, Lauf vom 22.11.
 # Für nur ein Modell z. B. MODES = ["regression"] setzen.
 MODES = ["regression", "dex"]
 MODE_NAMES = {"regression": "Regression", "dex": "DEX"}
 MODEL_NAME = " und ".join(MODE_NAMES[m] for m in MODES) + (" kombiniert" if len(MODES) > 1 else "")
-CHECKPOINTS = [MODELS_DIR / f"{mode}_best.pt" for mode in MODES]
+# Checkpoints aus Schritt 3 (train.py --run-name webcam_wd: Webcam-Augmentation, Weight Decay,
+# sinkende Lernrate). Mit RUN_NAME = "" nimmt die Demo wieder die ersten Läufe.
+RUN_NAME = "webcam_wd"
+SUFFIX = f"_{RUN_NAME}" if RUN_NAME else ""
+CHECKPOINTS = [MODELS_DIR / f"{mode}{SUFFIX}_best.pt" for mode in MODES]
 # Altersspanne wächst mit dem Alter, weil das Modell bei Älteren ungenauer ist.
 # Halbbreite pro 10-Jahres-Gruppe des GESCHÄTZTEN Alters, von Hand festgelegt: Spanne 5 Jahre
 # bei Kindern, wächst bis 15 Jahre bei Älteren. Zwischen den Gruppenmitten wird linear
 # übergegangen, damit die Spanne nicht springt.
-# Trifft auf den Val-Daten in ca. 2 von 3 Fällen (Kombination 68 %, Regression 66 %, DEX 65 %).
+# Trifft auf den Val-Daten in ca. 2 von 3 Fällen (mit den Checkpoints aus Schritt 3:
+# Kombination 69 %, Regression 69 %, DEX 67 %; mit den ersten Läufen 68 %, 66 %, 65 %).
 # Zum Vergleich: so breit, dass es 80 % pro Gruppe trifft, wären es bei 20-Jährigen ca. 13 Jahre
 # Spanne gewesen, das wirkte in der Demo zu ungenau.
 GROUP_CENTERS = [5, 15, 25, 35, 45, 55, 65, 75, 85]
