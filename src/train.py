@@ -1,9 +1,10 @@
-"""Training: ResNet-50 mit Regression (L1) oder DEX (Cross-Entropy + Erwartungswert).
+"""Training: ResNet-50 oder EfficientNet-B0 mit Regression (L1) oder DEX (Cross-Entropy + Erwartungswert).
 
 Beispiel: python src/train.py --data-dir ~/data/utkface/UTKFace --mode dex --epochs 10
 Overfit-Test (Pipeline prüfen): python src/train.py --data-dir ... --mode regression --overfit
 Schritt 3: python src/train.py --data-dir ... --mode dex --epochs 20 --augment webcam
            --weight-decay 1e-4 --lr-schedule cosine --run-name webcam_wd
+Schritt 4: python src/train.py --data-dir ... --mode dex --epochs 20 --arch efficientnet_b0
 """
 import argparse
 import csv
@@ -15,7 +16,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
-from model import age_targets, build_model, get_loss, predict_age
+from model import ARCHS, age_targets, build_model, get_loss, model_name, predict_age
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 
@@ -70,6 +71,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
     parser.add_argument("--mode", choices=["regression", "dex"], required=True)
+    parser.add_argument("--arch", choices=ARCHS, default="resnet50")
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-4)
@@ -86,7 +88,7 @@ def main():
 
     set_seed(SEED)
     device = get_device()
-    print(f"Gerät: {device}, Modus: {args.mode}, Augmentation: {args.augment}, "
+    print(f"Gerät: {device}, Architektur: {args.arch}, Modus: {args.mode}, Augmentation: {args.augment}, "
           f"Weight Decay: {args.weight_decay}, Lernraten-Plan: {args.lr_schedule}")
 
     entries, _ = load_entries(args.data_dir)
@@ -107,7 +109,7 @@ def main():
                               generator=generator)
     val_loader = DataLoader(val_set, batch_size=args.batch_size)
 
-    model = build_model(args.mode).to(device)
+    model = build_model(args.mode, arch=args.arch).to(device)
     loss_fn = get_loss(args.mode)
     # AdamW: Adam mit Weight Decay (Gewichte werden klein gehalten, gegen Überanpassung).
     # Mit weight_decay=0 rechnet AdamW genau wie Adam bei den ersten Läufen.
@@ -118,7 +120,7 @@ def main():
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
 
     MODELS_DIR.mkdir(exist_ok=True)
-    name = args.mode
+    name = model_name(args.mode, args.arch)
     if args.run_name:
         name += f"_{args.run_name}"
     if args.overfit:
