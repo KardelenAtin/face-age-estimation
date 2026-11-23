@@ -1,29 +1,46 @@
-"""ResNet-50 für die Altersschätzung, in zwei Varianten (Regression und DEX).
+"""ResNet-50 oder EfficientNet-B0 für die Altersschätzung, jeweils als Regression oder DEX.
 
 Regression: 1 Ausgang, das Netz sagt direkt das Alter voraus (Loss: L1).
 DEX: 101 Ausgänge (Alter 0 bis 100 als Klassen, Loss: Cross-Entropy), das Alter ist
 der Erwartungswert über die Softmax-Wahrscheinlichkeiten.
 Quelle DEX: Rothe, Timofte, Van Gool: Deep EXpectation of Apparent Age from a Single
 Image, ICCV Workshops 2015.
+Quelle EfficientNet: Tan, Le: EfficientNet: Rethinking Model Scaling for Convolutional
+Neural Networks, ICML 2019. B0 ist die kleinste Variante (ca. 4 Mio. statt 24 Mio. Parameter wie ResNet-50).
 """
 import torch
 from torch import nn
 from torchvision import models
 
 NUM_CLASSES = 101  # Alter 0 bis 100
+ARCHS = ["resnet50", "efficientnet_b0"]
 
 
-def build_model(mode, pretrained=True):
-    """Gibt ein ResNet-50 zurück, dessen letzte Schicht zum Modus passt."""
+def build_model(mode, pretrained=True, arch="resnet50"):
+    """Gibt das Netz zurück, dessen letzte Schicht zum Modus passt."""
     if mode not in ("regression", "dex"):
         raise ValueError(f"Unbekannter Modus: {mode}")
+    n_out = 1 if mode == "regression" else NUM_CLASSES
 
     # Transfer Learning: ImageNet-Gewichte laden, nur die letzte Schicht tauschen
-    weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
-    model = models.resnet50(weights=weights)
-    n_out = 1 if mode == "regression" else NUM_CLASSES
-    model.fc = nn.Linear(model.fc.in_features, n_out)
+    if arch == "resnet50":
+        weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
+        model = models.resnet50(weights=weights)
+        model.fc = nn.Linear(model.fc.in_features, n_out)
+    elif arch == "efficientnet_b0":
+        weights = models.EfficientNet_B0_Weights.IMAGENET1K_V1 if pretrained else None
+        model = models.efficientnet_b0(weights=weights)
+        # classifier ist (Dropout, Linear), nur die Linear-Schicht tauschen, Dropout bleibt
+        model.classifier[1] = nn.Linear(model.classifier[1].in_features, n_out)
+    else:
+        raise ValueError(f"Unbekannte Architektur: {arch}")
     return model
+
+
+def model_name(mode, arch="resnet50"):
+    """Anfang des Dateinamens. ResNet-50 ohne Zusatz, damit die alten Checkpoints
+    (regression_best.pt, dex_best.pt) weiter passen."""
+    return mode if arch == "resnet50" else f"{arch}_{mode}"
 
 
 def get_loss(mode):
@@ -53,10 +70,12 @@ if __name__ == "__main__":
     torch.manual_seed(42)
     x = torch.randn(2, 3, 224, 224)
     ages = torch.tensor([25.0, 116.0])
-    for mode in ("regression", "dex"):
-        model = build_model(mode, pretrained=False)
-        out = model(x)
-        loss = get_loss(mode)(out.squeeze(1) if mode == "regression" else out,
-                              age_targets(ages, mode))
-        print(f"{mode}: Ausgabe {tuple(out.shape)}, Alter {predict_age(out, mode).shape}, "
-              f"Loss {loss.item():.3f}")
+    for arch in ARCHS:
+        for mode in ("regression", "dex"):
+            model = build_model(mode, pretrained=False, arch=arch)
+            out = model(x)
+            loss = get_loss(mode)(out.squeeze(1) if mode == "regression" else out,
+                                  age_targets(ages, mode))
+            n_params = sum(p.numel() for p in model.parameters())
+            print(f"{arch} {mode}: Ausgabe {tuple(out.shape)}, Alter {predict_age(out, mode).shape}, "
+                  f"Loss {loss.item():.3f}, Parameter {n_params:,}")

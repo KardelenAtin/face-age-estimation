@@ -16,7 +16,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
-from model import build_model, predict_age
+from model import ARCHS, build_model, model_name, predict_age
 from train import MODELS_DIR, get_device, set_seed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,7 +96,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
     parser.add_argument("--mode", choices=["regression", "dex"], required=True)
-    parser.add_argument("--checkpoint", help="Standard: models/<mode>_best.pt")
+    parser.add_argument("--arch", choices=ARCHS, default="resnet50")
+    parser.add_argument("--checkpoint", help="Standard: models/<mode>_best.pt bzw. "
+                        "models/<arch>_<mode>_best.pt")
     parser.add_argument("--split", choices=["val", "test"], default="test")
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--coverage", type=float, default=0.8,
@@ -105,7 +107,7 @@ def main():
 
     set_seed(SEED)
     device = get_device()
-    checkpoint = Path(args.checkpoint) if args.checkpoint else MODELS_DIR / f"{args.mode}_best.pt"
+    checkpoint = Path(args.checkpoint) if args.checkpoint else MODELS_DIR / f"{model_name(args.mode, args.arch)}_best.pt"
     if not checkpoint.is_file():
         raise SystemExit(f"Checkpoint nicht gefunden: {checkpoint}")
     print(f"Gerät: {device}, Modus: {args.mode}, Checkpoint: {checkpoint.name}, Split: {args.split}")
@@ -114,7 +116,7 @@ def main():
     splits = make_split(entries)  # gleicher Split und Seed wie beim Training
     part = splits[args.split]
 
-    model = build_model(args.mode, pretrained=False)  # Gewichte kommen aus dem Checkpoint
+    model = build_model(args.mode, pretrained=False, arch=args.arch)  # Gewichte aus dem Checkpoint
     model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
     model.to(device)
 
