@@ -1,0 +1,26 @@
+# Prüft bei jedem Pull Request, dass der Code lädt und die kleinen Tests laufen.
+# Ohne Daten und Checkpoints, die liegen nicht im Repo.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Pakete installieren
+        # torch als CPU-Version, die normale Version mit CUDA ist sehr groß
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow opencv-python-headless
+      - name: Alle .py-Dateien laden ohne Syntaxfehler
+        run: python -m compileall -q .
+      - name: Tests
+        run: python -m unittest discover -s tests -v
