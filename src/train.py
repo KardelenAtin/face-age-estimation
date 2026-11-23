@@ -1,4 +1,5 @@
-"""Training: ResNet-50 oder EfficientNet-B0 mit Regression (L1) oder DEX (Cross-Entropy + Erwartungswert).
+"""Training: ResNet-50 oder EfficientNet-B0 mit Regression (L1), DEX (Cross-Entropy +
+Erwartungswert) oder CORAL (Ja/Nein-Fragen "älter als k?").
 
 Beispiel: python src/train.py --data-dir ~/data/utkface/UTKFace --mode dex --epochs 10
 Overfit-Test (Pipeline prüfen): python src/train.py --data-dir ... --mode regression --overfit
@@ -16,7 +17,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
-from model import ARCHS, age_targets, build_model, get_loss, model_name, predict_age
+from model import ARCHS, MODES, age_targets, build_model, get_loss, model_name, predict_age
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 
@@ -70,7 +71,7 @@ def evaluate_mae(model, loader, mode, device):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
-    parser.add_argument("--mode", choices=["regression", "dex"], required=True)
+    parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--arch", choices=ARCHS, default="resnet50")
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=32)

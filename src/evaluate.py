@@ -16,7 +16,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
-from model import ARCHS, build_model, model_name, predict_age
+from model import ARCHS, MODES, build_model, model_name, predict_age
 from train import MODELS_DIR, get_device, set_seed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,7 +95,7 @@ def update_csv(path, header, new_rows, key_cols):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
-    parser.add_argument("--mode", choices=["regression", "dex"], required=True)
+    parser.add_argument("--mode", choices=MODES, required=True)
     parser.add_argument("--arch", choices=ARCHS, default="resnet50")
     parser.add_argument("--checkpoint", help="Standard: models/<mode>_best.pt bzw. "
                         "models/<arch>_<mode>_best.pt")
