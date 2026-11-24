@@ -15,12 +15,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Systembibliothek für OpenCV
+        # opencv-python aus requirements.txt braucht libGL, sonst schlägt import cv2 fehl
+        run: sudo apt-get update && sudo apt-get install -y libgl1
       - name: Pakete installieren
-        # torch als CPU-Version, die normale Version mit CUDA ist sehr groß
+        # erst torch als CPU-Version, die normale Version mit CUDA ist sehr groß.
+        # Danach requirements.txt, torch ist dann schon da und wird nicht neu geladen.
         run: |
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy pillow opencv-python-headless
+          pip install -r requirements.txt
       - name: Alle .py-Dateien laden ohne Syntaxfehler
-        run: python -m compileall -q .
+        run: python -m compileall -q src tests app.py demo.py webcam_face_demo.py
       - name: Tests
         run: python -m unittest discover -s tests -v
