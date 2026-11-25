@@ -1,6 +1,6 @@
 """Demo als Fenster (Tkinter): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
-Start: python demo.py   (Vollbild an/aus: F11, Beenden: Esc)
+Start: python demo.py   (Vollbild an/aus: F11, neu messen: Leertaste, Beenden: Esc)
 Braucht die Checkpoints aus src/predict.py, z. B. models/regression_webcam_wd_best.pt (vom Server
 herunterladen, nicht über GitHub).
 Tkinter statt Streamlit, weil das Kamerabild im Browser auf Kardelens Laptop geruckelt hat.
@@ -9,9 +9,7 @@ import sys
 import threading
 import time
 import tkinter as tk
-from collections import deque
 from pathlib import Path
-from statistics import median
 
 import cv2
 from PIL import Image, ImageTk
@@ -21,7 +19,7 @@ from webcam_face_demo import crop_face, make_detector
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
-                     SMOOTHING, age_range, estimate_age, load_models)
+                     Measurement, estimate_age, load_models)
 
 # gleiche Farben wie in der Streamlit-Version
 BG, CARD, TEXT, MUTED, GREEN, TRACK = "#F5F7FA", "#FFFFFF", "#14304F", "#5B6F85", "#1F9D6B", "#E8EDF3"
@@ -45,7 +43,7 @@ class AgeDemo:
         # dass nicht beide gleichzeitig darauf zugreifen.
         self.lock = threading.Lock()
         self.latest_face = None  # neuester Gesichtsausschnitt, kommt von der Kamera-Schleife
-        self.result = None  # (alter, untere, obere Grenze), kommt vom Modell-Thread
+        self.measurement = Measurement()  # Messphase, der Modell-Thread trägt die Schätzungen ein
         self.running = True
         self.after_id = None  # nächster geplanter Aufruf von update_frame
 
@@ -69,9 +67,12 @@ class AgeDemo:
         info = ("Die Bilder werden nur live angezeigt und nicht gespeichert.\n"
                 f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODEL_NAME}), trainiert "
                 "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne wird mit dem Alter "
-                "breiter, weil das Modell bei Älteren ungenauer ist.")
-        tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
-                 justify="left").pack(side="bottom", fill="x", padx=40, pady=(0, 16))
+                "breiter, weil das Modell bei Älteren ungenauer ist. Neu messen: Leertaste.")
+        footer = tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
+                          justify="left")
+        footer.pack(side="bottom", fill="x", padx=40, pady=(0, 16))
+        # Text an der Fensterbreite umbrechen, sonst wird er rechts abgeschnitten
+        footer.bind("<Configure>", lambda event: footer.configure(wraplength=event.width))
 
         body = tk.Frame(self.root, bg=BG)
         body.pack(fill="both", expand=True, padx=40, pady=(0, 12))
@@ -115,18 +116,15 @@ class AgeDemo:
         self.show_message("Bereit", "Schau direkt in die Kamera.")
 
     def model_loop(self):
-        """Läuft im eigenen Thread: schätzt alle MODEL_EVERY Sekunden das Alter."""
-        recent = deque(maxlen=SMOOTHING)  # letzte Schätzungen für den Median
+        """Läuft im eigenen Thread: schätzt während der Messphase alle MODEL_EVERY Sekunden
+        das Alter. Ist die Messung fertig, rechnet das Modell nicht weiter."""
         while self.running:
             with self.lock:
-                face = self.latest_face
-            if face is None:
-                recent.clear()  # kein Gesicht: neue Person, alte Schätzungen nicht mitzählen
-            else:
-                recent.append(estimate_age(face, self.models, self.device))
-                age = median(recent)  # Median: einzelne Ausreißer ziehen ihn kaum mit
+                face = self.latest_face if self.measurement.measuring() else None
+            if face is not None:
+                age = estimate_age(face, self.models, self.device)
                 with self.lock:
-                    self.result = (round(age), *age_range(age))
+                    self.measurement.add(age)
             time.sleep(MODEL_EVERY)
 
     def update_frame(self):
@@ -146,28 +144,30 @@ class AgeDemo:
 
         frame = cv2.flip(frame, 1)  # spiegeln, wirkt für die Person vor der Kamera natürlicher
         boxes = self.detect(frame)
+        face = None
         if boxes:
             # bei mehreren Gesichtern das größte auswerten
             box = max(boxes, key=lambda b: b[2] * b[3])
             # Kopie, weil der Ausschnitt sonst nur eine Ansicht auf das Bild ist
             # und der Rahmen, der gleich gezeichnet wird, mit ins Modell käme
             face = crop_face(frame, box, margin=CROP_MARGIN).copy()
-            with self.lock:
-                self.latest_face = face if face.size > 0 else None
-                result = self.result
-            if result:
-                self.show_result(*result)
-            else:
-                self.show_message("Geschätztes Alter", "Einen Moment ...")
-            if self.show_crop.get() and face.size > 0:
+            if face.size == 0:  # Box kann am Bildrand leer werden
+                face = None
+            if self.show_crop.get() and face is not None:
                 self.show_crop_image(face)
             for x, y, w, h in boxes:
                 top = max(y - int(h * FOREHEAD), 0)
                 cv2.rectangle(frame, (x, top), (x + w, y + h), BOX_COLOR, 3)
+
+        with self.lock:
+            self.latest_face = face
+            progress = self.measurement.update(face is not None, time.perf_counter())
+            result, measuring = self.measurement.result, self.measurement.measuring()
+        if result:
+            self.show_result(*result)
+        elif measuring:
+            self.show_progress(progress)
         else:
-            with self.lock:
-                self.latest_face = None
-                self.result = None
             self.show_message("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen.")
 
         self.show_frame(frame)
@@ -201,6 +201,15 @@ class AgeDemo:
         self.text_label.configure(text=f"Altersspanne: {low} bis {high} Jahre")
         # Skala 0 bis 100 Jahre auf die Breite des Balkens umrechnen
         self.bar.coords(self.bar_fill, BAR_WIDTH * low / 100, 0, BAR_WIDTH * high / 100, 12)
+
+    def show_progress(self, progress):
+        self.show_message("Wird gemessen ...", "Bitte kurz stillhalten.")
+        # Balken läuft während der Messphase von links nach rechts voll
+        self.bar.coords(self.bar_fill, 0, 0, BAR_WIDTH * progress, 12)
+
+    def restart_measurement(self, event=None):
+        with self.lock:
+            self.measurement.restart()
 
     def show_message(self, title, text):
         self.title_label.configure(text=title)
@@ -242,6 +251,7 @@ def main():
     demo = AgeDemo(root)
     root.bind("<F11>", demo.toggle_fullscreen)
     root.bind("<Escape>", demo.close)
+    root.bind("<space>", demo.restart_measurement)
     root.protocol("WM_DELETE_WINDOW", demo.close)
     root.mainloop()
 
