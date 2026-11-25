@@ -33,9 +33,14 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [x] Training auf dem Server, beide Modi (Vipusiny)
 - [x] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
   Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen)
-- [ ] src/export_onnx.py (Kardelen), nur falls die Demo mit PyTorch zu langsam ist
-- [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne und dem Mitmach-Spiel
-  (Besucher schätzen das Alter, dann Vergleich mit der KI). Stand siehe "Demo" unten.
+- ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
+  (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
+- [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
+  25.11. auf main (PR #26). Stand siehe "Demo" unten.
+- [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Vorschlag Kardelen
+  (25.11., mit Vipusiny klären): Vipusiny übernimmt das Spiel. Kardelen ist unsicher, ob das
+  Spiel gut ankommt, deshalb erst gemeinsam entscheiden, ob und wie wir es machen. Technik noch
+  offen. Ändert das Spiel demo.py oder src/predict.py (Kardelens Dateien), dann über einen PR.
 - [x] README (Kardelen), bei Änderungen aktuell halten
 - [x] CI (Vipusiny, 21.11., fertig 23.11., .github/workflows/ci.yml): GitHub Actions, läuft bei jedem Pull Request. Prüft, dass alle
   .py-Dateien ohne Fehler laden (python -m compileall), und kleine Tests ohne Daten mit
@@ -43,7 +48,8 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   Seed 42, make_transform (basic und webcam), age_range, später die Messphase (Measurement).
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
-  Offen: Tests für die Messphase, sobald sie auf main ist, und für CORAL.
+  Offen: Tests für die Messphase (seit 25.11. auf main, Klasse Measurement in src/predict.py)
+  und für CORAL.
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
@@ -63,9 +69,10 @@ Termine:
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
   src/train.py.
-- Kardelen: ONNX-Export, Demo mit Mitmach-Spiel (Technik noch offen), README.
+- Kardelen: Demo, README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
+  Mitmach-Spiel (Vorschlag Kardelen vom 25.11., noch bestätigen, siehe Checkliste).
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
   Poster: Methode, Ergebnisse, Fazit.
 - Experimente und Trainingsläufe teilen wir gleich auf, siehe "Aufteilung dafür" im
@@ -97,16 +104,16 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
-Demo (Stand 18.11.2026):
+Demo (Stand 25.11.2026):
 - Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
-  (MODES, RUN_NAME, Zuschnitt, Glättung). Die Demo nimmt den Mittelwert aus Regression und DEX
+  (MODES, RUN_NAME, Zuschnitt, Messphase). Die Demo nimmt den Mittelwert aus Regression und DEX
   mit den Checkpoints aus Schritt 3 (models/regression_webcam_wd_best.pt und
   models/dex_webcam_wd_best.pt, seit 22.11.): Val-MAE 4,62 (Regression allein 4,71, DEX 4,95).
   Mit den ersten Läufen waren es 4,78 (4,94 / 5,12). Gleiche Vorverarbeitung wie im Training
-  (make_transform in src/dataset.py), Median der letzten 7 Schätzungen, Modell alle 0,3 s.
+  (make_transform in src/dataset.py), Messphase (siehe unten), Modell alle 0,3 s.
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
   einer Fake-Kamera (30 Bilder/s) gemessen: 29,5 Bilder/s, längste Pause 49 ms, auch mit
   beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU).
@@ -121,12 +128,13 @@ Demo (Stand 18.11.2026):
   Verworfen: 80 % pro Gruppe (85 % Treffer, aber 13 Jahre Spanne bei 20-Jährigen, wirkte zu
   ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
   Trefferquote auf dem Testset genauso rechnen.
-- Problem (Vipusiny, 19.11., auf dem Mac getestet): demo.py läuft, aber das Alter ändert
-  sich ständig, weil nur der Median der letzten 7 Schätzungen (ca. 2 s) angezeigt wird.
-  Idee: Messphase von ca. 5 s ("Wird gemessen ..."), danach den Median aller Schätzungen
-  als festes Alter anzeigen, bis das Gesicht ca. 1 s weg ist. Passt auch zum Mitmach-Spiel.
-  Dauer als Einstellung in src/predict.py, damit demo.py und app.py gleich rechnen.
-  app.py auf dem Mac noch nicht getestet.
+- Messphase (Idee Vipusiny 19.11., umgesetzt von Kardelen, seit 25.11. auf main, PR #26):
+  vorher sprang das Alter ständig (Median der letzten 7 Schätzungen). Jetzt wird 5 s gemessen
+  ("Wird gemessen ..." mit Balken), danach steht der Median aller Schätzungen als festes Alter,
+  bis das Gesicht länger als 1 s weg ist. Leertaste: neu messen. MEASURE_SECONDS,
+  FACE_LOST_SECONDS und die Klasse Measurement in src/predict.py, damit demo.py und app.py
+  gleich rechnen. demo.py mit Webcam getestet. PR #26 wurde ohne Review gemergt: Vipusiny
+  schaut ihn nachträglich durch und testet dabei app.py auf dem Mac.
 - Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
   OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
@@ -199,7 +207,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 5: CORAL (in model.py, --mode coral), trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
 - Kardelen:
-  - Demo: festes Alter nach der Messphase (siehe "Demo") und Mitmach-Spiel.
+  - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
+    Vipusiny (siehe Checkliste).
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
@@ -213,8 +222,8 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    trainiert CORAL (beide einmal, mit der
    Einstellung aus Schritt 3). Seeds nur, wenn am Ende Zeit bleibt. Gleicher Workspace und
    gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
-4. bis ca. 12.12.: Vipusiny erweitert evaluate.py, Kardelen macht die Messphase
-   in der Demo fertig (liegt bei ihr im Stash) und das Mitmach-Spiel.
+4. bis ca. 12.12.: Vipusiny erweitert evaluate.py. Messphase erledigt (Kardelen, 25.11., PR #26).
+   Mitmach-Spiel: laut Vorschlag vom 25.11. Vipusiny, falls wir es machen.
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
@@ -231,7 +240,12 @@ Regeln dafür:
 Arbeitsablauf:
 - Code wird auf einem Laptop geschrieben und getestet, dann git push. Auf dem Server
   (HSD-Compute, GPU) wird mit git pull aktualisiert und trainiert.
-- Daten und Checkpoints bleiben auf dem jeweiligen Rechner und gehen nie über GitHub.
+- Daten und Checkpoints bleiben auf dem jeweiligen Rechner und gehen nie über GitHub
+  (auch kein GitHub-Release).
+- Sicherung (25.11.): Noch beim DSAI-Team klären, was nach dem Ende unseres Tasks auf dem
+  Server erhalten bleibt. Was nur auf dem Server liegt (models/*_log.csv, results.csv,
+  results_groups.csv, ~/logs/training_clean.log, neue Checkpoints wie CORAL), regelmäßig
+  herunterladen. Kardelens Checkpoints liegen im Repo-Ordner im HSD-OneDrive.
 - Vor dem Arbeiten immer git pull.
 
 ## Umgebung
