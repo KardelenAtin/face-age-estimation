@@ -158,7 +158,20 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Checkpoints models/regression_webcam_wd_best.pt und models/dex_webcam_wd_best.pt, Verlauf
    in models/*_webcam_wd_log.csv (auf dem Server). Die Demo nutzt sie seit 22.11.
    (RUN_NAME in src/predict.py), Kombination auf Val 4,62.
-4. [ ] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
+4. [x] EfficientNet-B0: zweite Architektur, passt zu "begrenzte Rechenleistung".
+   Ergebnis (Kardelen, 25.11., Server, Regression mit der Einstellung aus Schritt 3, --arch
+   efficientnet_b0 --run-name webcam_wd): Val-MAE 4,72 (Epoche 18), also praktisch gleich
+   wie ResNet-50 mit Regression (4,71), bei 4,0 Mio. statt 23,5 Mio. Parametern. Ab Epoche 15
+   kaum noch Verbesserung, Train-Loss am Ende 3,9 (weniger Überanpassung als DEX).
+   evaluate.py auf Val, MAE nach Altersgruppe: 0-9: 1,7, 10-19: 4,1, 20-29: 3,5, 30-39: 4,8,
+   40-49: 6,8, 50-59: 7,6, 60-69: 6,7, 70-79: 8,5, 80-89: 7,4 (90-99: 7,3 und 100+: 15,2 mit
+   nur 14 bzw. 6 Bildern). Männer 5,12, Frauen 4,28. Ethnie: Asian 3,43, Others 3,54,
+   Indian 4,71, Black 4,86, White 5,26. Vorsicht: die Gruppen haben verschiedene
+   Altersverteilungen (z. B. viele Kleinkinder bei Asian), Unterschiede können vom Alter kommen.
+   Zeit pro Bild auf der Server-CPU: 44 ms, ResNet-50 (dex_best) 47 ms. Also kaum schneller,
+   obwohl ca. 6x weniger Parameter (EfficientNet nutzt depthwise convolutions, die auf CPUs
+   schlecht ausgelastet sind). Gut für die Diskussion. Auf Kardelens Laptop noch messen.
+   Checkpoint models/efficientnet_b0_regression_webcam_wd_best.pt (auf dem Server).
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
@@ -184,7 +197,7 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
 - Kardelen:
   - Demo: festes Alter nach der Messphase (siehe "Demo") und Mitmach-Spiel.
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
-  - Schritt 4: EfficientNet-B0 auf dem Server trainieren und vergleichen, sobald --arch da ist.
+  - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
@@ -192,7 +205,8 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
 1. [x] 22.11.: Vipusiny hat die Optionen für Schritt 3 in train.py eingebaut (PR #22).
 2. [x] 22.11.: Kardelen hat Schritt 3 trainiert (Regression 4,71, DEX 4,95), die Demo nutzt die
    neuen Checkpoints. Vipusiny baut als Nächstes --arch (EfficientNet) und die CI.
-3. ca. 1.-7.12.: Kardelen trainiert EfficientNet, Vipusiny trainiert CORAL (beide einmal, mit der
+3. ca. 1.-7.12.: Kardelen trainiert EfficientNet (erledigt am 25.11., Val-MAE 4,72), Vipusiny
+   trainiert CORAL (beide einmal, mit der
    Einstellung aus Schritt 3). Seeds nur, wenn am Ende Zeit bleibt. Gleicher Workspace und
    gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
 4. bis ca. 12.12.: Vipusiny erweitert evaluate.py, Kardelen macht die Messphase
