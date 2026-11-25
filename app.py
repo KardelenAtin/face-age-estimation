@@ -7,9 +7,7 @@ Auf Kardelens Laptop ruckelt das Bild im Browser, die Fenster-Version ist demo.p
 """
 import sys
 import time
-from collections import deque
 from pathlib import Path
-from statistics import median
 
 import cv2
 import streamlit as st
@@ -19,7 +17,7 @@ from webcam_face_demo import crop_face, make_detector
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
-                     SMOOTHING, age_range, estimate_age, load_models)
+                     Measurement, estimate_age, load_models)
 
 BOX_COLOR = (107, 157, 31)  # gleiches Grün wie im Theme, OpenCV rechnet in BGR
 
@@ -75,10 +73,21 @@ def hint_card(title, text):
     return f'<div class="card"><div class="card-label">{title}</div><p class="hint">{text}</p></div>'
 
 
+def progress_card(progress):
+    # Balken läuft während der Messphase von links nach rechts voll
+    return (
+        '<div class="card"><div class="card-label">Wird gemessen ...</div>'
+        '<p class="hint">Bitte kurz stillhalten.</p><br>'
+        f'<div class="bar"><div class="bar-fill" style="left: 0%; width: {progress * 100:.0f}%;"></div></div>'
+        '</div>'
+    )
+
+
 def run_camera(frame_slot, result_slot, crop_slot, models, device):
     detect = load_detector()
-    recent = deque(maxlen=SMOOTHING)  # letzte Schätzungen für den Median
+    measurement = Measurement()
     last_estimate = 0.0
+    shown = None  # was gerade auf der Karte steht, nur bei Änderungen neu zeichnen
     cap = cv2.VideoCapture(0)  # 0 = erste Kamera
     if not cap.isOpened():
         result_slot.error("Kamera konnte nicht geöffnet werden.")
@@ -104,31 +113,36 @@ def run_camera(frame_slot, result_slot, crop_slot, models, device):
 
             frame = cv2.flip(frame, 1)  # spiegeln, wirkt für die Person vor der Kamera natürlicher
             boxes = detect(frame)
+            now = time.perf_counter()
+            face = None
             if boxes:
                 # bei mehreren Gesichtern das größte auswerten
                 box = max(boxes, key=lambda b: b[2] * b[3])
                 # erst zuschneiden, dann zeichnen, sonst ist der Rahmen im Bild fürs Modell
                 face = crop_face(frame, box, margin=CROP_MARGIN)
-                now = time.perf_counter()
-                # Box kann am Bildrand leer werden
-                if face.size > 0 and now - last_estimate > MODEL_EVERY:
-                    last_estimate = now
-                    recent.append(estimate_age(face, models, device))
-                    age = median(recent)  # Median: einzelne Ausreißer ziehen ihn kaum mit
-                    low, high = age_range(age)
-                    result_slot.markdown(result_card(round(age), low, high), unsafe_allow_html=True)
-                    if crop_slot is not None:
-                        crop_slot.image(cv2.cvtColor(face, cv2.COLOR_BGR2RGB), width=160,
-                                        caption="Ausschnitt fürs Modell")
-                for x, y, w, h in boxes:
-                    top = max(y - int(h * FOREHEAD), 0)
-                    cv2.rectangle(frame, (x, top), (x + w, y + h), BOX_COLOR, 3)
+                if face.size == 0:  # Box kann am Bildrand leer werden
+                    face = None
+            progress = measurement.update(face is not None, now)
+            # nur während der Messphase schätzen, danach steht das Alter fest
+            if face is not None and measurement.measuring() and now - last_estimate > MODEL_EVERY:
+                last_estimate = now
+                measurement.add(estimate_age(face, models, device))
+                if crop_slot is not None:
+                    crop_slot.image(cv2.cvtColor(face, cv2.COLOR_BGR2RGB), width=160,
+                                    caption="Ausschnitt fürs Modell")
+            for x, y, w, h in boxes:
+                top = max(y - int(h * FOREHEAD), 0)
+                cv2.rectangle(frame, (x, top), (x + w, y + h), BOX_COLOR, 3)
+
+            if measurement.result:
+                card = result_card(*measurement.result)
+            elif measurement.measuring():
+                card = progress_card(round(progress, 1))
             else:
-                recent.clear()  # neue Person, alte Schätzungen nicht mitmitteln
-                result_slot.markdown(
-                    hint_card("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen."),
-                    unsafe_allow_html=True,
-                )
+                card = hint_card("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen.")
+            if card != shown:
+                result_slot.markdown(card, unsafe_allow_html=True)
+                shown = card
             # Streamlit erwartet RGB, OpenCV liefert BGR. JPEG ist kleiner als PNG.
             frame_slot.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), width="stretch",
                              output_format="JPEG")

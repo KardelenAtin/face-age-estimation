@@ -2,6 +2,8 @@
 
 Hier steht alles, was beide Demos gleich machen sollen, damit nichts doppelt im Code ist.
 """
+from statistics import median
+
 import cv2
 import numpy as np
 import torch
@@ -40,8 +42,11 @@ CROP_MARGIN = 0.05
 FOREHEAD = 0.35
 # Modell nur alle 0,3 s rechnen lassen, öfter ändert sich das Alter sowieso nicht
 MODEL_EVERY = 0.3
-# Median der letzten 7 Schätzungen (ca. 2 s), damit die Zahl nicht springt
-SMOOTHING = 7
+# Messphase (Idee von Vipusiny, vorher sprang die Zahl ständig): so lange wird geschätzt,
+# danach bleibt der Median aller Schätzungen als festes Alter stehen
+MEASURE_SECONDS = 5.0
+# so lange darf das Gesicht weg sein, bevor für die nächste Person neu gemessen wird
+FACE_LOST_SECONDS = 1.0
 
 TRANSFORM = make_transform(train=False)
 
@@ -73,3 +78,42 @@ def age_range(age):
     low = max(round(age - halfwidth), 0)
     high = min(round(age + halfwidth), 100)
     return low, high
+
+
+class Measurement:
+    """Messphase für die Demos: erst MEASURE_SECONDS lang Schätzungen sammeln, dann steht das
+    Alter fest, bis das Gesicht länger als FACE_LOST_SECONDS weg ist."""
+
+    def __init__(self):
+        self.start = None  # Beginn der laufenden Messung, None = es wird gerade nicht gemessen
+        self.ages = []  # Schätzungen der laufenden Messung
+        self.result = None  # (alter, untere, obere Grenze), sobald die Messung fertig ist
+        self.last_face = 0.0  # Zeitpunkt, an dem zuletzt ein Gesicht da war
+
+    def restart(self):
+        """Neu messen, z. B. per Taste, wenn dieselbe Person nochmal will."""
+        self.start, self.ages, self.result = None, [], None
+
+    def measuring(self):
+        return self.start is not None
+
+    def add(self, age):
+        if self.measuring():
+            self.ages.append(age)
+
+    def update(self, face_found, now):
+        """Einmal pro Kamerabild aufrufen. Gibt zurück, wie weit die Messung ist (0 bis 1)."""
+        if face_found:
+            self.last_face = now
+            if not self.measuring() and self.result is None:
+                self.start, self.ages = now, []  # neue Person: Messung beginnt
+        elif now - self.last_face > FACE_LOST_SECONDS:
+            self.restart()  # Person ist weg, die nächste wird neu gemessen
+        if self.measuring() and now - self.start >= MEASURE_SECONDS and self.ages:
+            # Median: einzelne Ausreißer in der Messphase ziehen ihn kaum mit
+            age = median(self.ages)
+            self.result = (round(age), *age_range(age))
+            self.start = None
+        if not self.measuring():
+            return 0.0 if self.result is None else 1.0
+        return min((now - self.start) / MEASURE_SECONDS, 1.0)
