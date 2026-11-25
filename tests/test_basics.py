@@ -12,8 +12,9 @@ from PIL import Image
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from dataset import IMG_SIZE, make_split, make_transform, parse_name  # noqa: E402
-from model import NUM_CLASSES, age_targets, build_model, predict_age  # noqa: E402
-from predict import age_range  # noqa: E402
+from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa: E402
+                   coral_loss, predict_age)
+from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
 
 
 class TestParseName(unittest.TestCase):
@@ -60,14 +61,17 @@ class TestTransform(unittest.TestCase):
 
 class TestModel(unittest.TestCase):
     def test_ausgabe_und_alter(self):
+        # alle Architekturen mit allen Lernmethoden, ohne ImageNet-Download
         torch.manual_seed(42)
         x = torch.randn(2, 3, IMG_SIZE, IMG_SIZE)
-        for mode, n_out in [("regression", 1), ("dex", NUM_CLASSES)]:
-            model = build_model(mode, pretrained=False).eval()
-            with torch.no_grad():
-                out = model(x)
-            self.assertEqual(tuple(out.shape), (2, n_out))
-            self.assertEqual(tuple(predict_age(out, mode).shape), (2,))
+        n_out = {"regression": 1, "dex": NUM_CLASSES, "coral": NUM_CLASSES - 1}
+        for arch in ARCHS:
+            for mode in MODES:
+                model = build_model(mode, pretrained=False, arch=arch).eval()
+                with torch.no_grad():
+                    out = model(x)
+                self.assertEqual(tuple(out.shape), (2, n_out[mode]), (arch, mode))
+                self.assertEqual(tuple(predict_age(out, mode).shape), (2,), (arch, mode))
 
     def test_dex_alter_zwischen_0_und_100(self):
         # Erwartungswert über Klassen 0 bis 100 kann nicht außerhalb liegen
@@ -78,6 +82,95 @@ class TestModel(unittest.TestCase):
     def test_dex_ziele_begrenzt(self):
         targets = age_targets(torch.tensor([0.0, 25.4, 116.0]), "dex")
         self.assertEqual(targets.tolist(), [0, 25, 100])
+
+
+class TestCoral(unittest.TestCase):
+    def test_ziele(self):
+        # Alter 3: "älter als 0, 1, 2" ja, ab "älter als 3" nein
+        targets = age_targets(torch.tensor([0.0, 3.0, 116.0]), "coral")
+        self.assertEqual(tuple(targets.shape), (3, NUM_CLASSES - 1))
+        self.assertEqual(targets[1, :5].tolist(), [1, 1, 1, 0, 0])
+        self.assertEqual(targets.sum(dim=1).tolist(), [0, 3, 100])  # 116 auf 100 begrenzt
+
+    def test_alter_aus_perfekten_logits(self):
+        targets = age_targets(torch.tensor([0.0, 3.0, 57.0, 100.0]), "coral")
+        logits = (targets * 2 - 1) * 10  # ja -> +10, nein -> -10
+        self.assertEqual(predict_age(logits, "coral").tolist(), [0, 3, 57, 100])
+        self.assertLess(coral_loss(logits, targets).item(), 0.01)
+
+    def test_antworten_passen_zusammen(self):
+        # frisches Modell: Biases fallen, also fallen auch die Wahrscheinlichkeiten
+        # (nie "älter als 40: ja, älter als 30: nein")
+        torch.manual_seed(42)
+        model = build_model("coral", pretrained=False).eval()
+        with torch.no_grad():
+            probs = torch.sigmoid(model(torch.randn(2, 3, IMG_SIZE, IMG_SIZE)))
+        self.assertTrue((probs[:, 1:] <= probs[:, :-1]).all())
+
+
+class TestMeasurement(unittest.TestCase):
+    """Messphase der Demo. Die Zeit wird von Hand übergeben, darum ohne Warten."""
+
+    def measure(self, ages):
+        """Gesicht ab t = 0, pro Sekunde eine Schätzung, bis die Messphase vorbei ist."""
+        m = Measurement()
+        m.update(True, 0.0)
+        for t, age in enumerate(ages):
+            m.add(age)
+            m.update(True, float(t))
+        m.update(True, MEASURE_SECONDS)
+        return m
+
+    def test_ohne_gesicht_keine_messung(self):
+        m = Measurement()
+        self.assertEqual(m.update(False, 0.0), 0.0)
+        self.assertFalse(m.measuring())
+        self.assertIsNone(m.result)
+
+    def test_fortschritt(self):
+        m = Measurement()
+        m.update(True, 0.0)
+        self.assertTrue(m.measuring())
+        self.assertAlmostEqual(m.update(True, MEASURE_SECONDS / 2), 0.5)
+
+    def test_ergebnis_ist_median(self):
+        m = self.measure([30, 31, 29, 80, 30])  # 80 ist ein Ausreißer
+        self.assertFalse(m.measuring())
+        self.assertEqual(m.result, (30, *age_range(30)))
+
+    def test_alter_bleibt_fest(self):
+        m = self.measure([30, 30, 30])
+        result = m.result
+        m.add(70)  # nach der Messung zählen neue Schätzungen nicht mehr
+        self.assertEqual(m.update(True, MEASURE_SECONDS + 10), 1.0)
+        self.assertEqual(m.result, result)
+
+    def test_kurz_weg_setzt_nicht_zurueck(self):
+        m = self.measure([30, 30, 30])
+        m.update(False, MEASURE_SECONDS + FACE_LOST_SECONDS / 2)  # z. B. kurz weggedreht
+        self.assertIsNotNone(m.result)
+
+    def test_lange_weg_neue_messung(self):
+        m = self.measure([30, 30, 30])
+        m.update(False, MEASURE_SECONDS + FACE_LOST_SECONDS + 0.1)
+        self.assertIsNone(m.result)
+        m.update(True, MEASURE_SECONDS + 3)  # nächste Person
+        self.assertTrue(m.measuring())
+
+    def test_neu_messen_per_taste(self):
+        m = self.measure([30, 30, 30])
+        m.restart()
+        self.assertIsNone(m.result)
+        m.update(True, MEASURE_SECONDS + 1)
+        self.assertTrue(m.measuring())
+
+    def test_ohne_schaetzung_kein_ergebnis(self):
+        # Modell war noch nicht fertig: weiter messen statt ein Alter erfinden
+        m = Measurement()
+        m.update(True, 0.0)
+        m.update(True, MEASURE_SECONDS + 1)
+        self.assertTrue(m.measuring())
+        self.assertIsNone(m.result)
 
 
 class TestAgeRange(unittest.TestCase):
