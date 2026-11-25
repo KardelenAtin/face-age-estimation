@@ -48,8 +48,8 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   Seed 42, make_transform (basic und webcam), age_range, später die Messphase (Measurement).
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
-  Offen: Tests für die Messphase (seit 25.11. auf main, Klasse Measurement in src/predict.py)
-  und für CORAL.
+  Seit 25.11. auch Tests für die Messphase (Measurement, Zeit von Hand übergeben), CORAL und
+  alle Architekturen mit allen Lernmethoden (22 Tests, lokal ca. 2 s).
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
