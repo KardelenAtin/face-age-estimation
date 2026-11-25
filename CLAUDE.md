@@ -169,9 +169,13 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Indian 4,71, Black 4,86, White 5,26. Vorsicht: die Gruppen haben verschiedene
    Altersverteilungen (z. B. viele Kleinkinder bei Asian), Unterschiede können vom Alter kommen.
    Zeit pro Bild auf der Server-CPU: 44 ms, ResNet-50 (dex_best) 47 ms. Also kaum schneller,
-   obwohl ca. 6x weniger Parameter (EfficientNet nutzt depthwise convolutions, die auf CPUs
-   schlecht ausgelastet sind). Gut für die Diskussion. Auf Kardelens Laptop noch messen.
-   Checkpoint models/efficientnet_b0_regression_webcam_wd_best.pt (auf dem Server).
+   obwohl ca. 6x weniger Parameter (Grund unklar, vielleicht die depthwise convolutions von
+   EfficientNet oder die geteilte Server-CPU). Auf Kardelens Laptop (Demo-Rechner, 25.11.,
+   ein Bild 224x224, nur das Modell, Median aus 30 Läufen) dagegen: EfficientNet-B0 23 ms,
+   ResNet-50 47 ms, also doppelt so schnell. Der Vorteil hängt von der Hardware ab, gut für
+   die Diskussion.
+   Checkpoint models/efficientnet_b0_regression_webcam_wd_best.pt (auf dem Server und bei
+   Kardelen).
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
