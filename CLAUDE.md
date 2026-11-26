@@ -52,7 +52,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
   Seit 25.11. auch Tests für die Messphase (Measurement, Zeit von Hand übergeben), CORAL und
-  alle Architekturen mit allen Lernmethoden (22 Tests, lokal ca. 2 s).
+  alle Architekturen mit allen Lernmethoden (23 Tests seit PR #28, lokal ca. 2 s).
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
@@ -188,6 +188,19 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Checkpoint models/efficientnet_b0_regression_webcam_wd_best.pt (auf dem Server und bei
    Kardelen).
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
+   Code (Vipusiny): --mode coral in model.py und train.py (23.11.). Erster Lauf am 26.11.
+   gescheitert (Val-MAE 13, Overfit-Test ging nicht): die Start-Biases (1,0 bis 0,01) lagen zu
+   eng und bewegten sich mit Lernrate 1e-4 kaum. Fix in PR #28 (26.11.): Startwerte aus der
+   Altersverteilung der Trainingsdaten (Logit des Anteils "älter als k", ca. +9,2 bis -6,6).
+   Overfit-Test mit dem Fix (Vipusiny, 26.11., Mac/MPS, 100 Bilder, 20 Epochen): MAE 14,3 ->
+   2,3 Jahre (Epoche 18), also lernt CORAL jetzt. Der Loss sinkt von 34,7 auf ca. 16 und bleibt
+   dann stehen (im Eval-Modus genauso, liegt also nicht an BatchNorm). Wahrscheinlich, weil
+   alle 100 Fragen nur einen Score teilen: die Reihenfolge stimmt schnell, aber für einen
+   kleinen Loss müssten Score und Biases noch weiter auseinander. Im vollen Lauf beobachten.
+   Noch offen: neu trainieren (ResNet-50, Einstellung aus
+   Schritt 3, --run-name webcam_wd) und mit evaluate.py auf Val auswerten. Der Checkpoint
+   models/coral_webcam_wd_best.pt auf Vipusinys Mac (17:48) ist noch vom kaputten Lauf vor dem
+   Fix, nicht verwenden.
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
    Seit 26.11. in evaluate.py (--flip), auf dem Server noch auswerten (Val, mit und ohne).
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
@@ -208,7 +221,7 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Für Schritt 4: --arch resnet50|efficientnet_b0 in model.py und train.py.
   - Schritt 2 (optional, siehe Vorschlag oben): --seed in train.py, je 3 Seeds für Regression
     und DEX trainieren, nur wenn am Ende Zeit bleibt.
-  - Schritt 5: CORAL (in model.py, --mode coral), trainieren und auswerten.
+  - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei

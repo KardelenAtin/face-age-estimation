@@ -36,14 +36,16 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 ```
 
 - **Daten:** UTKFace (siehe Abschnitt Daten)
-- **Modell:** ResNet-50 mit ImageNet-Gewichten (Transfer Learning)
+- **Modelle:** ResNet-50 und zum Vergleich das kleinere EfficientNet-B0, beide mit
+  ImageNet-Gewichten (Transfer Learning)
 - **Lernmethoden:** direkte Regression (1 Ausgang, L1-Loss) und DEX (101 Altersklassen,
   Cross-Entropy, Alter als Erwartungswert). Die Demo nimmt den Mittelwert aus beiden.
+  Als dritte Methode ist CORAL eingebaut (ordinale Regression, noch nicht trainiert).
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
   oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“
-- **Später, falls Zeit bleibt:** CORAL, EfficientNet, Vision Transformer
+- **Später, falls Zeit bleibt:** Vision Transformer
 
 ## Voraussetzungen
 
@@ -103,12 +105,18 @@ python src/dataset.py --data-dir PFAD
 # Training (Ergebnis: models/<modus>_best.pt, der Stand mit dem kleinsten Val-MAE)
 python src/train.py --data-dir PFAD --mode regression --epochs 20
 python src/train.py --data-dir PFAD --mode dex --epochs 20
+# Unsere Einstellung für die Demo-Modelle (Modus: regression, dex oder coral)
+python src/train.py --data-dir PFAD --mode dex --epochs 20 --augment webcam \
+    --weight-decay 1e-4 --lr-schedule cosine --run-name webcam_wd
+# Andere Architektur: --arch efficientnet_b0 (Standard: resnet50)
 # Schnelltest der Pipeline mit 100 Bildern
 python src/train.py --data-dir PFAD --mode dex --epochs 5 --overfit
 
 # Auswertung (schreibt results.csv und results_groups.csv)
 python src/evaluate.py --data-dir PFAD --mode dex --split val    # zum Vergleichen
 python src/evaluate.py --data-dir PFAD --mode dex                # Testset, nur für die Endzahlen
+# Wie in der Demo: Mittelwert aus Regression und DEX, optional mit gespiegeltem Bild (--flip)
+python src/evaluate.py --data-dir PFAD --mode regression dex --run-name webcam_wd --split val
 
 # Webcam-Test (nur Gesichtserkennung, beenden mit q)
 python webcam_face_demo.py
@@ -132,10 +140,12 @@ Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
 face-age-estimation/
 ├── src/
 │   ├── dataset.py        # UTKFace laden, fester Split, Vorverarbeitung
-│   ├── model.py          # ResNet-50 für Regression und DEX
+│   ├── model.py          # ResNet-50 / EfficientNet-B0 für Regression, DEX und CORAL
 │   ├── train.py          # Training mit Val-MAE pro Epoche
 │   ├── evaluate.py       # Auswertung nach Gruppen, Altersspanne, Rechenzeit
 │   └── predict.py        # Altersschätzung für die Demos (Modell laden, Alter, Spanne)
+├── tests/                # kleine Tests ohne Daten (unittest), laufen in der CI
+├── .github/workflows/    # CI: prüft bei jedem Pull Request Code und Tests
 ├── demo.py               # Live-Demo als Fenster (Tkinter)
 ├── app.py                # Live-Demo im Browser (Streamlit)
 ├── .streamlit/           # Aussehen der Browser-Demo, nur auf localhost erreichbar
@@ -172,9 +182,8 @@ Das Internet wird nur einmalig für den Download des Gesichtsdetektors gebraucht
 - Z. Zhang, Y. Song, H. Qi: *Age Progression/Regression by Conditional Adversarial Autoencoder*,
   CVPR 2017 (UTKFace).
 - J. Buolamwini, T. Gebru: *Gender Shades*, FAT* 2018.
-
-Für eine mögliche Erweiterung um ordinale Regression (CORAL):
-
+- M. Tan, Q. Le: *EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks*,
+  ICML 2019.
 - W. Cao, V. Mirjalili, S. Raschka: *Rank consistent ordinal regression for neural networks
   with application to age estimation*, Pattern Recognition Letters 140, 2020.
   https://doi.org/10.1016/j.patrec.2020.11.008
