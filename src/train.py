@@ -17,7 +17,8 @@ import torch
 from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
-from model import ARCHS, MODES, age_targets, build_model, get_loss, model_name, predict_age
+from model import (ARCHS, MODES, age_targets, build_model, get_loss, init_coral_bias,
+                   model_name, predict_age)
 
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 
@@ -110,7 +111,11 @@ def main():
                               generator=generator)
     val_loader = DataLoader(val_set, batch_size=args.batch_size)
 
-    model = build_model(args.mode, arch=args.arch).to(device)
+    model = build_model(args.mode, arch=args.arch)
+    if args.mode == "coral":
+        # Schwellen passend zur Altersverteilung starten lassen (Grund siehe init_bias in model.py)
+        init_coral_bias(model, [e["age"] for e in train_set.entries])
+    model = model.to(device)
     loss_fn = get_loss(args.mode)
     # AdamW: Adam mit Weight Decay (Gewichte werden klein gehalten, gegen Überanpassung).
     # Mit weight_decay=0 rechnet AdamW genau wie Adam bei den ersten Läufen.
