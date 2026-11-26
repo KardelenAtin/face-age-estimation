@@ -13,7 +13,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from dataset import IMG_SIZE, make_split, make_transform, parse_name  # noqa: E402
 from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa: E402
-                   coral_loss, predict_age)
+                   coral_loss, init_coral_bias, predict_age)
 from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
 
 
@@ -106,6 +106,16 @@ class TestCoral(unittest.TestCase):
         with torch.no_grad():
             probs = torch.sigmoid(model(torch.randn(2, 3, IMG_SIZE, IMG_SIZE)))
         self.assertTrue((probs[:, 1:] <= probs[:, :-1]).all())
+
+    def test_startwerte_aus_trainingsdaten(self):
+        # Biases = Logit des Anteils "älter als k": fallend und weit gespreizt, nicht 1 bis 0,01
+        model = build_model("coral", pretrained=False)
+        init_coral_bias(model, [2] * 10 + [25] * 50 + [60] * 30 + [90] * 10)
+        bias = model.fc.bias.detach()
+        self.assertTrue((bias[1:] <= bias[:-1]).all())
+        self.assertGreater(bias[0].item(), 0)  # fast alle älter als 0
+        self.assertLess(bias[-1].item(), 0)  # fast keiner älter als 99
+        self.assertGreater((bias.max() - bias.min()).item(), 5)
 
 
 class TestMeasurement(unittest.TestCase):

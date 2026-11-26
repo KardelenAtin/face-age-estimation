@@ -30,11 +30,32 @@ class CoralLayer(nn.Module):
     def __init__(self, in_features, num_classes=NUM_CLASSES):
         super().__init__()
         self.fc = nn.Linear(in_features, 1, bias=False)  # für alle Fragen gleich
-        # Startwerte fallend wie im CORAL-Repo: "älter als 0" anfangs am wahrscheinlichsten
+        # Startwerte fallend wie im CORAL-Repo: "älter als 0" anfangs am wahrscheinlichsten.
+        # Beim Training werden sie mit init_bias durch Werte aus den Trainingsdaten ersetzt.
         self.bias = nn.Parameter(torch.arange(num_classes - 1, 0, -1).float() / (num_classes - 1))
+
+    def init_bias(self, ages):
+        """Startwerte aus den Trainingsdaten: Bias k = Logit des Anteils "älter als k".
+
+        Mit den Startwerten oben (1,0 bis 0,01) liegen die 100 Schwellen zu eng beieinander.
+        Mit Lernrate 1e-4 bewegen sie sich in 20 Epochen kaum (am 26.11. auf dem Server: Spanne
+        nur 1 -> 2, Val-MAE 13, Overfit-Test gescheitert). So passen die Schwellen von Anfang an
+        zur Altersverteilung (ca. +5 bei "älter als 0" bis -8 bei "älter als 99"), das Netz
+        muss nur noch lernen, pro Bild nach oben oder unten zu verschieben.
+        """
+        targets = age_targets(torch.as_tensor(ages, dtype=torch.float32), "coral")
+        share = targets.mean(dim=0).clamp(1e-4, 1 - 1e-4)  # Anteil "älter als k", nie genau 0 oder 1
+        self.bias.data = torch.log(share / (1 - share))  # Logit, Umkehrung der Sigmoid-Funktion
 
     def forward(self, x):
         return self.fc(x) + self.bias  # Form (batch, 100), ein Logit pro Frage
+
+
+def init_coral_bias(model, ages):
+    """Setzt bei einem CORAL-Modell die Startwerte der Biases aus den Trainingsaltern."""
+    for module in model.modules():
+        if isinstance(module, CoralLayer):
+            module.init_bias(ages)
 
 
 def make_head(in_features, mode):
