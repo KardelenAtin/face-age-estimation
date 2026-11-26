@@ -40,8 +40,10 @@ class CoralLayer(nn.Module):
         Mit den Startwerten oben (1,0 bis 0,01) liegen die 100 Schwellen zu eng beieinander.
         Mit Lernrate 1e-4 bewegen sie sich in 20 Epochen kaum (am 26.11. auf dem Server: Spanne
         nur 1 -> 2, Val-MAE 13, Overfit-Test gescheitert). So passen die Schwellen von Anfang an
-        zur Altersverteilung (ca. +5 bei "älter als 0" bis -8 bei "älter als 99"), das Netz
-        muss nur noch lernen, pro Bild nach oben oder unten zu verschieben.
+        zur Altersverteilung (mit unserem Trainingsset ca. +9,2 bei "älter als 0" bis -6,6 bei
+        "älter als 99"), das Netz muss nur noch lernen, pro Bild nach oben oder unten zu
+        verschieben. +9,2 kommt von der Begrenzung auf 1 - 1e-4, weil UTKFace kein Bild mit
+        Alter 0 hat.
         """
         targets = age_targets(torch.as_tensor(ages, dtype=torch.float32), "coral")
         share = targets.mean(dim=0).clamp(1e-4, 1 - 1e-4)  # Anteil "älter als k", nie genau 0 oder 1
