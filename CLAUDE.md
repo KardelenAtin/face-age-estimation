@@ -32,7 +32,10 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   ~/data/utkface/UTKFace, Overfit-Test auf dem Server gelaufen)
 - [x] Training auf dem Server, beide Modi (Vipusiny)
 - [x] src/evaluate.py (Vipusiny): MAE gesamt und nach Altersgruppe, Geschlecht und Ethnie,
-  Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen)
+  Altersspanne mit Trefferquote (Testlauf auf Val funktioniert, Testzahlen noch offen).
+  Seit 26.11.: Altersspanne wie in der Demo (age_range aus src/predict.py), Kombination
+  mehrerer Modelle (--mode regression dex), --run-name, --flip (Spiegeln), --arch; results.csv
+  mit Spalten Architektur, Modus, Run, Spiegeln, Trefferquote und Breite der Spanne.
 - ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
   (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
 - [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
@@ -186,6 +189,7 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Kardelen).
 5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
+   Seit 26.11. in evaluate.py (--flip), auf dem Server noch auswerten (Val, mit und ohne).
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
@@ -193,8 +197,8 @@ jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleibe
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
 - Vipusiny:
   - evaluate.py: Testzahlen, Ergebnistabelle, MAE nach Altersgruppe, Diagramme für Poster
-    und Paper. Altersspanne auf age_range aus src/predict.py umstellen, damit die
-    Trefferquote genauso gerechnet wird wie in der Demo.
+    und Paper. Altersspanne auf age_range aus src/predict.py umgestellt (26.11.), die
+    Trefferquote wird genauso gerechnet wie in der Demo.
   - Für Schritt 3 in train.py (damit Kardelen trainieren kann):
     - --augment basic|webcam an UTKFaceDataset durchreichen (Standard basic = wie bisher)
     - --weight-decay (torch.optim.AdamW, mit 0 wie Adam bisher)

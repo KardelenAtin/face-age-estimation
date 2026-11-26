@@ -1,9 +1,11 @@
-"""Auswertung eines trainierten Modells: MAE gesamt und nach Gruppen, Altersspanne, Rechenaufwand.
+"""Auswertung: MAE gesamt und nach Gruppen, Trefferquote der Altersspanne, Rechenaufwand.
 
-Beispiel: python src/evaluate.py --data-dir ~/data/utkface/UTKFace --mode dex
-Das Testset nur für die Endzahlen nehmen, zum Vergleichen von Modellen --split val.
+Beispiele (Testset nur für die Endzahlen, zum Vergleichen von Modellen --split val):
+  python src/evaluate.py --data-dir ~/data/utkface/UTKFace --mode dex --run-name webcam_wd
+  python src/evaluate.py --data-dir ... --mode regression dex --run-name webcam_wd   (Kombination wie in der Demo)
+  python src/evaluate.py --data-dir ... --mode regression --arch efficientnet_b0 --run-name webcam_wd --flip
 
-Schreibt pro Modell eine Zeile in results.csv und die Gruppenwerte in results_groups.csv
+Schreibt pro Auswertung eine Zeile in results.csv und die Gruppenwerte in results_groups.csv
 (beide im Projektordner, gleiche Zeilen werden ersetzt).
 """
 import argparse
@@ -17,6 +19,7 @@ from torch.utils.data import DataLoader
 
 from dataset import SEED, UTKFaceDataset, load_entries, make_split
 from model import ARCHS, MODES, build_model, model_name, predict_age
+from predict import age_range  # gleiche Altersspanne wie in der Demo
 from train import MODELS_DIR, get_device, set_seed
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,14 +28,31 @@ GENDERS = {0: "männlich", 1: "weiblich"}
 ETHNICITIES = {0: "White", 1: "Black", 2: "Asian", 3: "Indian", 4: "Others"}
 
 
+def checkpoint_path(mode, arch, run_name):
+    """Gleicher Dateiname wie in train.py, z. B. models/dex_webcam_wd_best.pt."""
+    suffix = f"_{run_name}" if run_name else ""
+    return MODELS_DIR / f"{model_name(mode, arch)}{suffix}_best.pt"
+
+
 @torch.no_grad()
-def predict_all(model, data_dir, entries, mode, device, batch_size):
+def predict_batch(models, modes, x, flip):
+    """Geschätztes Alter für einen Batch: Mittelwert aller Modelle (wie estimate_age in predict.py)."""
+    preds = []
+    for model, mode in zip(models, modes):
+        pred = predict_age(model(x), mode)
+        if flip:
+            # gespiegeltes Bild mitschätzen und mitteln (Dimension 3 ist die Bildbreite)
+            pred = (pred + predict_age(model(torch.flip(x, dims=[3])), mode)) / 2
+        preds.append(pred)
+    return torch.stack(preds).mean(dim=0)
+
+
+def predict_all(models, modes, data_dir, entries, device, batch_size, flip):
     """Gibt (vorhergesagtes Alter, echtes Alter) als numpy-Arrays zurück, gleiche Reihenfolge wie entries."""
-    model.eval()
     loader = DataLoader(UTKFaceDataset(data_dir, entries, train=False), batch_size=batch_size)
     preds, ages = [], []
     for images, age, _ in loader:
-        preds.append(predict_age(model(images.to(device)), mode).cpu())
+        preds.append(predict_batch(models, modes, images.to(device), flip).cpu())
         ages.append(age)
     return torch.cat(preds).numpy(), torch.cat(ages).numpy()
 
@@ -57,34 +77,30 @@ def group_mae(errors, labels):
     return rows
 
 
-def age_range(pred, halfwidth):
-    """Altersspanne: Vorhersage plus/minus Halbbreite, auf die Skala 0 bis 100 begrenzt.
-    VORLÄUFIG, Berechnung muss mit der Demo (app.py) abgestimmt werden."""
-    return np.clip(pred - halfwidth, 0, 100), np.clip(pred + halfwidth, 0, 100)
-
-
-def cpu_ms_per_image(model, data_dir, entries, n_images=30):
-    """Zeit für ein einzelnes Bild auf der CPU in Millisekunden (Batchgröße 1, nach Aufwärmen)."""
-    model = model.cpu().eval()
+def cpu_ms_per_image(models, modes, data_dir, entries, flip, n_images=30):
+    """Zeit für ein einzelnes Bild auf der CPU in Millisekunden (Batchgröße 1, nach Aufwärmen).
+    Bei der Kombination laufen alle Modelle, beim Spiegeln jedes zweimal, wie später in der Demo."""
+    models = [m.cpu() for m in models]
     dataset = UTKFaceDataset(data_dir, entries[:n_images], train=False)
     images = [dataset[i][0].unsqueeze(0) for i in range(len(dataset))]
-    with torch.no_grad():
-        for x in images[:3]:  # Aufwärmen, der erste Durchlauf ist langsamer
-            model(x)
-        start = time.perf_counter()
-        for x in images:
-            model(x)
-        return (time.perf_counter() - start) / len(images) * 1000
+    for x in images[:3]:  # Aufwärmen, der erste Durchlauf ist langsamer
+        predict_batch(models, modes, x, flip)
+    start = time.perf_counter()
+    for x in images:
+        predict_batch(models, modes, x, flip)
+    return (time.perf_counter() - start) / len(images) * 1000
 
 
 def update_csv(path, header, new_rows, key_cols):
-    """Schreibt new_rows in die CSV und ersetzt vorhandene Zeilen mit gleichem Schlüssel."""
+    """Schreibt new_rows in die CSV und ersetzt vorhandene Zeilen mit gleichem Schlüssel.
+    Alte Zeilen mit anderen Spalten werden übernommen, fehlende Spalten bleiben leer."""
     rows = []
     if path.exists():
         with open(path, newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
     new_keys = {tuple(str(r[c]) for c in key_cols) for r in new_rows}
-    rows = [r for r in rows if tuple(r[c] for c in key_cols) not in new_keys]
+    rows = [{h: r.get(h, "") for h in header} for r in rows
+            if tuple(r.get(c, "") for c in key_cols) not in new_keys]
     rows += [{h: str(r[h]) for h in header} for r in new_rows]
     with open(path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=header)
@@ -95,49 +111,60 @@ def update_csv(path, header, new_rows, key_cols):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
-    parser.add_argument("--mode", choices=MODES, required=True)
+    parser.add_argument("--mode", choices=MODES, nargs="+", required=True,
+                        help="ein Modus oder mehrere (dann Mittelwert, z. B. regression dex)")
     parser.add_argument("--arch", choices=ARCHS, default="resnet50")
-    parser.add_argument("--checkpoint", help="Standard: models/<mode>_best.pt bzw. "
-                        "models/<arch>_<mode>_best.pt")
+    parser.add_argument("--run-name", default="", help="wie beim Training, z. B. webcam_wd")
+    parser.add_argument("--checkpoint", nargs="+",
+                        help="statt --run-name: Pfade zu den Checkpoints, einer pro Modus")
+    parser.add_argument("--flip", action="store_true", help="gespiegeltes Bild mitschätzen")
     parser.add_argument("--split", choices=["val", "test"], default="test")
     parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--coverage", type=float, default=0.8,
-                        help="Anteil der Validierungsbilder, den die Altersspanne abdecken soll")
     args = parser.parse_args()
 
     set_seed(SEED)
     device = get_device()
-    checkpoint = Path(args.checkpoint) if args.checkpoint else MODELS_DIR / f"{model_name(args.mode, args.arch)}_best.pt"
-    if not checkpoint.is_file():
-        raise SystemExit(f"Checkpoint nicht gefunden: {checkpoint}")
-    print(f"Gerät: {device}, Modus: {args.mode}, Checkpoint: {checkpoint.name}, Split: {args.split}")
+    if args.checkpoint:
+        if len(args.checkpoint) != len(args.mode):
+            raise SystemExit("Bei --checkpoint genau einen Pfad pro Modus angeben.")
+        checkpoints = [Path(c) for c in args.checkpoint]
+    else:
+        checkpoints = [checkpoint_path(mode, args.arch, args.run_name) for mode in args.mode]
+    for checkpoint in checkpoints:
+        if not checkpoint.is_file():
+            raise SystemExit(f"Checkpoint nicht gefunden: {checkpoint}")
+
+    # Name für die Ergebnistabelle, z. B. "regression+dex_webcam_wd" oder "..._flip"
+    name = "+".join(c.stem.removesuffix("_best") for c in checkpoints) if args.checkpoint else (
+        "+".join(model_name(m, args.arch) for m in args.mode)
+        + (f"_{args.run_name}" if args.run_name else ""))
+    if args.flip:
+        name += "_flip"
+    print(f"Gerät: {device}, Auswertung: {name}, Checkpoints: {[c.name for c in checkpoints]}, "
+          f"Split: {args.split}")
 
     entries, _ = load_entries(args.data_dir)
     splits = make_split(entries)  # gleicher Split und Seed wie beim Training
     part = splits[args.split]
 
-    model = build_model(args.mode, pretrained=False, arch=args.arch)  # Gewichte aus dem Checkpoint
-    model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
-    model.to(device)
+    models = []
+    for mode, checkpoint in zip(args.mode, checkpoints):
+        model = build_model(mode, pretrained=False, arch=args.arch)  # Gewichte aus dem Checkpoint
+        model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+        models.append(model.to(device).eval())
 
-    pred, age = predict_all(model, args.data_dir, part, args.mode, device, args.batch_size)
-    errors = np.abs(pred - age)  # immer gegen das echte Alter, auch bei DEX
+    pred, age = predict_all(models, args.mode, args.data_dir, part, device, args.batch_size,
+                            args.flip)
+    errors = np.abs(pred - age)  # immer gegen das echte Alter, auch bei DEX und CORAL
     mae = float(errors.mean())
     print(f"\nMAE gesamt ({len(part)} Bilder): {mae:.2f} Jahre (Median des Fehlers: {np.median(errors):.2f})")
 
-    # Halbbreite der Altersspanne kommt von den Validierungsdaten, damit das Testset
-    # nicht in die Einstellung einfließt
-    if args.split == "val":
-        val_errors = errors
-    else:
-        val_pred, val_age = predict_all(model, args.data_dir, splits["val"], args.mode,
-                                        device, args.batch_size)
-        val_errors = np.abs(val_pred - val_age)
-    halfwidth = float(np.quantile(val_errors, args.coverage))
-    low, high = age_range(pred, halfwidth)
+    # Altersspanne genau wie in der Demo (age_range in predict.py, von Hand festgelegt)
+    ranges = np.array([age_range(p) for p in pred])
+    low, high = ranges[:, 0], ranges[:, 1]
     hit_rate = float(((age >= low) & (age <= high)).mean())
-    print(f"Altersspanne: Vorhersage +/- {halfwidth:.1f} Jahre (aus {args.coverage:.0%}-Quantil "
-          f"der Val-Fehler), Trefferquote {hit_rate:.1%}")
+    width = float((high - low).mean())
+    print(f"Altersspanne wie in der Demo: Trefferquote {hit_rate:.1%}, im Mittel {width:.1f} Jahre breit")
 
     groups = {
         "Altersgruppe": group_mae(errors, [age_group(a) for a in age]),
@@ -149,19 +176,19 @@ def main():
         for label, n, group_value in rows:
             print(f"  {label:>10}: {group_value:5.2f} Jahre  (n = {n})")
 
-    n_params = sum(p.numel() for p in model.parameters())
-    ms = cpu_ms_per_image(model, args.data_dir, part)
+    n_params = sum(p.numel() for m in models for p in m.parameters())
+    ms = cpu_ms_per_image(models, args.mode, args.data_dir, part, args.flip)
     print(f"\nParameter: {n_params:,}, Zeit pro Bild auf der CPU: {ms:.0f} ms")
 
-    name = checkpoint.stem
     update_csv(
         ROOT / "results.csv",
-        ["Modell", "Modus", "Split", "N", "MAE", "Spanne_Halbbreite", "Trefferquote",
-         "Parameter", "ms_pro_Bild_CPU"],
-        [{"Modell": name, "Modus": args.mode, "Split": args.split, "N": len(part),
-          "MAE": f"{mae:.3f}", "Spanne_Halbbreite": f"{halfwidth:.2f}",
-          "Trefferquote": f"{hit_rate:.3f}", "Parameter": n_params,
-          "ms_pro_Bild_CPU": f"{ms:.1f}"}],
+        ["Modell", "Architektur", "Modus", "Run", "Spiegeln", "Split", "N", "MAE",
+         "Median_Fehler", "Trefferquote_Spanne", "Breite_Spanne", "Parameter", "ms_pro_Bild_CPU"],
+        [{"Modell": name, "Architektur": args.arch, "Modus": "+".join(args.mode),
+          "Run": args.run_name, "Spiegeln": "ja" if args.flip else "nein", "Split": args.split,
+          "N": len(part), "MAE": f"{mae:.3f}", "Median_Fehler": f"{np.median(errors):.3f}",
+          "Trefferquote_Spanne": f"{hit_rate:.3f}", "Breite_Spanne": f"{width:.2f}",
+          "Parameter": n_params, "ms_pro_Bild_CPU": f"{ms:.1f}"}],
         key_cols=["Modell", "Split"],
     )
     group_rows = [{"Modell": name, "Split": args.split, "Art": kind, "Gruppe": label,
