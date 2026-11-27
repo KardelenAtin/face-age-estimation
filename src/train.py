@@ -6,6 +6,7 @@ Overfit-Test (Pipeline prüfen): python src/train.py --data-dir ... --mode regre
 Schritt 3: python src/train.py --data-dir ... --mode dex --epochs 20 --augment webcam
            --weight-decay 1e-4 --lr-schedule cosine --run-name webcam_wd
 Schritt 4: python src/train.py --data-dir ... --mode dex --epochs 20 --arch efficientnet_b0
+Schritt 8a: wie Schritt 3, nur --mode regression --loss-weighting lds --run-name webcam_wd_lds
 """
 import argparse
 import csv
@@ -37,7 +38,27 @@ def get_device():
     return torch.device("cpu")
 
 
-def train_one_epoch(model, loader, loss_fn, optimizer, mode, device):
+def lds_weights(ages, kernel_size=5, sigma=2.0):
+    """Gewicht pro Alter (Index = Alter) für LDS, seltene Alter zählen im Loss mehr.
+
+    Quelle: Yang et al.: Delving into Deep Imbalanced Regression, ICML 2021, gerechnet wie im
+    Repo github.com/YyzHarry/imbalanced-regression (Wurzel der Anzahl, glätten, 1 / Wert).
+    """
+    ages = np.asarray(ages, dtype=int)
+    counts = np.bincount(ages).astype(float)  # Anzahl Bilder pro Alter 0, 1, 2, ...
+    # Wurzel: sonst zählten die wenigen 100-Jährigen hundertmal so viel wie die 26-Jährigen
+    counts = np.sqrt(counts)
+    # Glätten mit Gauß-Kern: Nachbaralter sehen fast gleich aus, ihre Bilder zählen teilweise mit
+    x = np.arange(kernel_size) - kernel_size // 2
+    kernel = np.exp(-x ** 2 / (2 * sigma ** 2))
+    kernel /= kernel.max()  # wie im Repo: Mitte des Kerns = 1
+    smoothed = np.convolve(counts, kernel, mode="same")
+    weights = 1 / np.maximum(smoothed, 1e-6)  # Alter ohne Bilder kommen im Training nie vor
+    weights *= len(ages) / weights[ages].sum()  # im Mittel über alle Trainingsbilder = 1
+    return torch.tensor(weights, dtype=torch.float32)
+
+
+def train_one_epoch(model, loader, loss_fn, optimizer, mode, device, age_weights=None):
     model.train()  # Dropout/BatchNorm im Trainingsmodus
     total, n = 0.0, 0
     for images, ages, _ in loader:
@@ -45,7 +66,11 @@ def train_one_epoch(model, loader, loss_fn, optimizer, mode, device):
         output = model(images)
         if mode == "regression":
             output = output.squeeze(1)
-        loss = loss_fn(output, age_targets(ages, mode))
+        if age_weights is None:
+            loss = loss_fn(output, age_targets(ages, mode))
+        else:
+            # LDS (nur Regression): L1 pro Bild mal Gewicht seines Alters, dann mitteln
+            loss = ((output - ages).abs() * age_weights[ages.long()]).mean()
 
         optimizer.zero_grad()
         loss.backward()
@@ -86,12 +111,17 @@ def main():
     parser.add_argument("--lr-schedule", choices=["none", "cosine"], default="none")
     parser.add_argument("--run-name", default="",
                         help="Zusatz im Dateinamen, damit alte Checkpoints bleiben")
+    parser.add_argument("--loss-weighting", choices=["none", "lds"], default="none",
+                        help="lds: seltene Alter zählen im Loss mehr (nur Regression)")
     args = parser.parse_args()
+    if args.loss_weighting == "lds" and args.mode != "regression":
+        parser.error("--loss-weighting lds geht nur mit --mode regression")
 
     set_seed(SEED)
     device = get_device()
     print(f"Gerät: {device}, Architektur: {args.arch}, Modus: {args.mode}, Augmentation: {args.augment}, "
-          f"Weight Decay: {args.weight_decay}, Lernraten-Plan: {args.lr_schedule}")
+          f"Weight Decay: {args.weight_decay}, Lernraten-Plan: {args.lr_schedule}, "
+          f"Loss-Gewichte: {args.loss_weighting}")
 
     entries, _ = load_entries(args.data_dir)
     splits = make_split(entries)
@@ -117,6 +147,11 @@ def main():
         init_coral_bias(model, [e["age"] for e in train_set.entries])
     model = model.to(device)
     loss_fn = get_loss(args.mode)
+    age_weights = None
+    if args.loss_weighting == "lds":
+        # Gewichte nur aus den Trainingsaltern, Val bleibt ungewichtet (MAE wie immer).
+        # Der Train-Loss im Log ist dann gewichtet, also nicht direkt mit alten Läufen vergleichbar.
+        age_weights = lds_weights([e["age"] for e in train_set.entries]).to(device)
     # AdamW: Adam mit Weight Decay (Gewichte werden klein gehalten, gegen Überanpassung).
     # Mit weight_decay=0 rechnet AdamW genau wie Adam bei den ersten Läufen.
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
@@ -138,7 +173,8 @@ def main():
     best_mae = float("inf")
 
     for epoch in range(1, args.epochs + 1):
-        train_loss = train_one_epoch(model, train_loader, loss_fn, optimizer, args.mode, device)
+        train_loss = train_one_epoch(model, train_loader, loss_fn, optimizer, args.mode, device,
+                                     age_weights)
         val_mae = evaluate_mae(model, val_loader, args.mode, device)
         lr = optimizer.param_groups[0]["lr"]  # Lernrate in dieser Epoche, vor scheduler.step()
         print(f"Epoche {epoch}/{args.epochs}: Train-Loss {train_loss:.3f}, Val-MAE {val_mae:.2f} Jahre")
