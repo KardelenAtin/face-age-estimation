@@ -63,8 +63,17 @@ def age_group(age):
     return "100+" if g == 10 else f"{g * 10}-{g * 10 + 9}"
 
 
-def group_mae(errors, labels):
-    """MAE pro Gruppe. Gibt eine Liste (gruppe, anzahl, mae) zurück."""
+def age_range_group(age):
+    """Grobe Altersbereiche fürs Poster: wo schätzt das Modell zu alt, wo zu jung?"""
+    if age < 30:
+        return "0-29"
+    return "30-59" if age < 60 else "60+"
+
+
+def group_stats(diff, labels):
+    """Pro Gruppe: MAE, mittlerer Fehler mit Vorzeichen (+ = zu alt geschätzt, - = zu jung)
+    und Anteil der Schätzungen, die 10 Jahre oder mehr daneben liegen.
+    diff = geschätztes minus echtes Alter. Gibt eine Liste (gruppe, anzahl, werte) zurück."""
     rows = []
     # Altersgruppen nach der ersten Zahl sortieren ("100+" nach "90-99"), sonst nach Namen
     def sort_key(label):
@@ -72,8 +81,9 @@ def group_mae(errors, labels):
         return (0, int(first), "") if first.isdigit() else (1, 0, label)
 
     for label in sorted(set(labels), key=sort_key):
-        mask = np.array([l == label for l in labels])
-        rows.append((label, int(mask.sum()), float(errors[mask].mean())))
+        d = diff[np.array([l == label for l in labels])]
+        rows.append((label, len(d), {"MAE": float(np.abs(d).mean()), "Vorzeichen": float(d.mean()),
+                                     "Ab_10": float((np.abs(d) >= 10).mean())}))
     return rows
 
 
@@ -155,9 +165,14 @@ def main():
 
     pred, age = predict_all(models, args.mode, args.data_dir, part, device, args.batch_size,
                             args.flip)
-    errors = np.abs(pred - age)  # immer gegen das echte Alter, auch bei DEX und CORAL
+    diff = pred - age  # immer gegen das echte Alter, auch bei DEX und CORAL
+    errors = np.abs(diff)
     mae = float(errors.mean())
+    signed = float(diff.mean())
+    share_10 = float((errors >= 10).mean())
     print(f"\nMAE gesamt ({len(part)} Bilder): {mae:.2f} Jahre (Median des Fehlers: {np.median(errors):.2f})")
+    print(f"Mittlerer Fehler mit Vorzeichen: {signed:+.2f} Jahre (+ = zu alt), "
+          f"10 Jahre oder mehr daneben: {share_10:.1%}")
 
     # Altersspanne genau wie in der Demo (age_range in predict.py, von Hand festgelegt)
     ranges = np.array([age_range(p) for p in pred])
@@ -167,14 +182,15 @@ def main():
     print(f"Altersspanne wie in der Demo: Trefferquote {hit_rate:.1%}, im Mittel {width:.1f} Jahre breit")
 
     groups = {
-        "Altersgruppe": group_mae(errors, [age_group(a) for a in age]),
-        "Geschlecht": group_mae(errors, [GENDERS[e["gender"]] for e in part]),
-        "Ethnie": group_mae(errors, [ETHNICITIES.get(e["ethnicity"], "unbekannt") for e in part]),
+        "Altersgruppe": group_stats(diff, [age_group(a) for a in age]),
+        "Altersbereich": group_stats(diff, [age_range_group(a) for a in age]),
+        "Geschlecht": group_stats(diff, [GENDERS[e["gender"]] for e in part]),
+        "Ethnie": group_stats(diff, [ETHNICITIES.get(e["ethnicity"], "unbekannt") for e in part]),
     }
     for kind, rows in groups.items():
-        print(f"\nMAE nach {kind}:")
-        for label, n, group_value in rows:
-            print(f"  {label:>10}: {group_value:5.2f} Jahre  (n = {n})")
+        print(f"\nNach {kind}:\n  {'':>10}    MAE  Vorzeichen  ab 10 J.")
+        for label, n, s in rows:
+            print(f"  {label:>10}: {s['MAE']:5.2f}  {s['Vorzeichen']:+9.2f}  {s['Ab_10']:7.0%}   (n = {n})")
 
     n_params = sum(p.numel() for m in models for p in m.parameters())
     ms = cpu_ms_per_image(models, args.mode, args.data_dir, part, args.flip)
@@ -183,19 +199,22 @@ def main():
     update_csv(
         ROOT / "results.csv",
         ["Modell", "Architektur", "Modus", "Run", "Spiegeln", "Split", "N", "MAE",
-         "Median_Fehler", "Trefferquote_Spanne", "Breite_Spanne", "Parameter", "ms_pro_Bild_CPU"],
+         "Median_Fehler", "Fehler_Vorzeichen", "Anteil_ab_10", "Trefferquote_Spanne",
+         "Breite_Spanne", "Parameter", "ms_pro_Bild_CPU"],
         [{"Modell": name, "Architektur": args.arch, "Modus": "+".join(args.mode),
           "Run": args.run_name, "Spiegeln": "ja" if args.flip else "nein", "Split": args.split,
           "N": len(part), "MAE": f"{mae:.3f}", "Median_Fehler": f"{np.median(errors):.3f}",
+          "Fehler_Vorzeichen": f"{signed:.3f}", "Anteil_ab_10": f"{share_10:.3f}",
           "Trefferquote_Spanne": f"{hit_rate:.3f}", "Breite_Spanne": f"{width:.2f}",
           "Parameter": n_params, "ms_pro_Bild_CPU": f"{ms:.1f}"}],
         key_cols=["Modell", "Split"],
     )
-    group_rows = [{"Modell": name, "Split": args.split, "Art": kind, "Gruppe": label,
-                   "N": n, "MAE": f"{value:.3f}"}
-                  for kind, rows in groups.items() for label, n, value in rows]
+    group_rows = [{"Modell": name, "Split": args.split, "Art": kind, "Gruppe": label, "N": n,
+                   "MAE": f"{s['MAE']:.3f}", "Fehler_Vorzeichen": f"{s['Vorzeichen']:.3f}",
+                   "Anteil_ab_10": f"{s['Ab_10']:.3f}"}
+                  for kind, rows in groups.items() for label, n, s in rows]
     update_csv(ROOT / "results_groups.csv",
-               ["Modell", "Split", "Art", "Gruppe", "N", "MAE"],
+               ["Modell", "Split", "Art", "Gruppe", "N", "MAE", "Fehler_Vorzeichen", "Anteil_ab_10"],
                group_rows, key_cols=["Modell", "Split", "Art", "Gruppe"])
     print(f"\nGeschrieben: {ROOT / 'results.csv'} und {ROOT / 'results_groups.csv'}")
 

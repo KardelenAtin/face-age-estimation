@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
+import numpy as np
 import torch
 from PIL import Image
 
@@ -16,6 +17,7 @@ from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa:
                    coral_loss, init_coral_bias, predict_age)
 from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
 from train import lds_weights  # noqa: E402
+from evaluate import group_stats  # noqa: E402
 
 
 class TestParseName(unittest.TestCase):
@@ -205,6 +207,19 @@ class TestLds(unittest.TestCase):
         ages = [2] * 10 + [25] * 50 + [60] * 30 + [90] * 10
         weights = lds_weights(ages)
         self.assertAlmostEqual(weights[ages].mean().item(), 1.0, places=5)
+
+
+class TestGroupStats(unittest.TestCase):
+    def test_vorzeichen_und_anteil_ab_10(self):
+        # geschätzt minus echt: Gruppe "jung" 2 Jahre zu alt, Gruppe "alt" 12 und 4 Jahre zu jung
+        diff = np.array([2.0, 2.0, -12.0, -4.0])
+        rows = group_stats(diff, ["jung", "jung", "alt", "alt"])
+        stats = {label: (n, s) for label, n, s in rows}
+        self.assertEqual(stats["jung"][0], 2)
+        self.assertAlmostEqual(stats["jung"][1]["Vorzeichen"], 2.0)
+        self.assertAlmostEqual(stats["alt"][1]["MAE"], 8.0)
+        self.assertAlmostEqual(stats["alt"][1]["Vorzeichen"], -8.0)
+        self.assertAlmostEqual(stats["alt"][1]["Ab_10"], 0.5)
 
 
 if __name__ == "__main__":

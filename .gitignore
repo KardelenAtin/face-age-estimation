@@ -25,3 +25,7 @@ Thumbs.db
 
 # Trainingsverlauf (pro Rechner)
 *_log.csv
+
+# Ergebnisse von evaluate.py (pro Rechner)
+/results.csv
+/results_groups.csv
