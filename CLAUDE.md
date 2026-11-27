@@ -187,7 +187,7 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    die Diskussion.
    Checkpoint models/efficientnet_b0_regression_webcam_wd_best.pt (auf dem Server und bei
    Kardelen).
-5. [ ] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
+5. [x] CORAL: dritte Lernmethode, steht im Exposé (Cao et al. 2020, Raschka-Repo als Vorlage).
    Code (Vipusiny): --mode coral in model.py und train.py (23.11.). Erster Lauf am 26.11.
    gescheitert (Val-MAE 13, Overfit-Test ging nicht): die Start-Biases (1,0 bis 0,01) lagen zu
    eng und bewegten sich mit Lernrate 1e-4 kaum. Fix in PR #28 (26.11.): Startwerte aus der
@@ -203,9 +203,21 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Kardelen (27.11.). Der kaputte Lauf heißt auf dem Server coral_webcam_wd_broken_*.
    Checkpoint und Log auch bei Kardelen und auf Vipusinys Mac (dort geprüft: Biases +9,7 bis
    -7,0, also der neue Lauf; der alte heißt dort coral_webcam_wd_broken_best.pt).
-   Noch offen: mit evaluate.py auf Val auswerten (Vipusiny).
-6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
-   Seit 26.11. in evaluate.py (--flip), auf dem Server noch auswerten (Val, mit und ohne).
+   Mit evaluate.py auf Val (Vipusiny, 27.11., Mac): MAE 5,07, mittlerer Fehler -1,0 (zu jung),
+   16 % ab 10 Jahren daneben, Spanne trifft 64 %. Pro Bereich (MAE / Vorzeichen): 0-29 3,12 /
+   +1,1, 30-59 6,79 / -3,3, ab 60 8,13 / -3,0. CORAL schätzt also ab 60 am wenigsten zu jung
+   (Regression -5,5, DEX -5,9), dafür die 30-59-Jährigen deutlich zu jung. Gut für die Diskussion.
+6. [x] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
+   Seit 26.11. in evaluate.py (--flip). Ausgewertet (Vipusiny, 27.11., Mac, Val, CPU-Zeit auf
+   dem M3 Pro, nicht mit Server- oder Laptop-Zeiten mischen):
+   Regression 4,71 (22 ms) -> mit Spiegeln 4,62 (43 ms). Regression + DEX 4,62 (43 ms) -> mit
+   Spiegeln 4,58 (89 ms). Spiegeln bringt also so viel wie ein zweites Modell, bei gleicher
+   Zeit, aber nur einem Checkpoint. Alles zusammen ist am besten, aber doppelt so langsam
+   (Gewinn 0,04, im Rauschen). Die Unterschätzung ab 60 bleibt bei allen (ca. -5,3 bis -5,7).
+   Kandidaten für die KI-CON-Demo (gemeinsam entscheiden): Regression + Spiegeln (4,62, ein
+   Modell), ResNet + EfficientNet (4,52, Kardelen), Regression + DEX wie bisher (4,62).
+   Alle Zahlen in results.csv und results_groups.csv auf Vipusinys Mac.
+   Für die Testzahlen am 14.12.: alle Modelle auf einem Rechner messen (wegen ms pro Bild).
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
 8. [ ] Gegen die Unterschätzung Älterer (Vorschlag Kardelen, 27.11., mit Vipusiny klären).
@@ -231,7 +243,8 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
       Also ein Tausch: Ältere besser, Jüngere schlechter, Unterschätzung ab 60 bleibt (4 Jahre).
       Nur ein Lauf ohne Seeds, vorsichtig formulieren. Für die Demo (Besucher meist 20-30)
       Vorschlag Vipusiny: beim Modell ohne LDS bleiben. Die Tabelle kam aus einem
-      Hilfsskript, fürs Poster mit evaluate.py nachrechnen (siehe c).
+      Hilfsskript, mit evaluate.py nachgerechnet (27.11., gleiche Zahlen). Spanne trifft mit
+      LDS 66,6 % statt 69,3 %.
       Checkpoint models/regression_webcam_wd_lds_best.pt auf dem Server und auf Vipusinys Mac.
    b) [ ] LAGENDA als Zusatzdaten nur fürs Training (Kardelen), STEHT NOCH AUS.
       Quelle: Kuprashevich, Tolstykh 2023 (MiVOLO), https://wildchlamydia.github.io/lagenda/,
@@ -248,7 +261,9 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
       ca. 8.12. nicht steht, kommt LAGENDA nur ins Paper.
    c) [ ] Für a) und b) (Vipusiny): evaluate.py zeigt zusätzlich den mittleren Fehler mit
       Vorzeichen pro Altersgruppe ("zu jung / zu alt", gut als Poster-Diagramm) und den Anteil
-      der Fehler ab 10 Jahren. train.py: --extra-data ORDNER hängt die Ausschnitte nur ans
+      der Fehler ab 10 Jahren. Erledigt in PR #34 (27.11.): auch gesamt und als Bereiche
+      0-29 / 30-59 / 60+, neue Spalten Fehler_Vorzeichen und Anteil_ab_10 in results.csv und
+      results_groups.csv, beide CSVs jetzt in der .gitignore. Noch offen: train.py: --extra-data ORDNER hängt die Ausschnitte nur ans
       Training (dataset.py muss nicht geändert werden, load_entries liest die Dateinamen).
    Weitere Ergebnisse der Recherche: Ersatz-Datensatz B3FD-IWS (bereinigtes IMDB-WIKI, echtes
    Alter, 5,73 GB). AgeDB und APPA-REAL nur als externer Test. Nicht geeignet: MORPH (Kauf,
@@ -275,10 +290,10 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Für Schritt 4: --arch resnet50|efficientnet_b0 in model.py und train.py.
   - Schritt 2 (optional, siehe Vorschlag oben): --seed in train.py, je 3 Seeds für Regression
     und DEX trainieren, nur wenn am Ende Zeit bleibt.
-  - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten.
-  - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
+  - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten (alles erledigt 27.11.).
+  - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen, erledigt 27.11.).
   - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf (erledigt 27.11.), evaluate.py mit Fehler
-    mit Vorzeichen pro Altersgruppe, train.py --extra-data für LAGENDA.
+    mit Vorzeichen pro Altersgruppe (erledigt 27.11.), train.py --extra-data für LAGENDA.
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
     Vipusiny (siehe Checkliste).
