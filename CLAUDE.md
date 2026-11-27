@@ -201,8 +201,8 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    webcam_wd): Val-MAE 5,07 (Epoche 18), Epoche 1 schon 6,50 (kaputter Lauf: 20,17). Damit in
    unseren Läufen schwächer als Regression (4,71) und DEX (4,95). Laut Log eingetragen von
    Kardelen (27.11.). Der kaputte Lauf heißt auf dem Server coral_webcam_wd_broken_*.
-   Checkpoint und Log auch bei Kardelen. Der Checkpoint models/coral_webcam_wd_best.pt auf
-   Vipusinys Mac (17:48) ist noch vom kaputten Lauf vor dem Fix, nicht verwenden.
+   Checkpoint und Log auch bei Kardelen und auf Vipusinys Mac (dort geprüft: Biases +9,7 bis
+   -7,0, also der neue Lauf; der alte heißt dort coral_webcam_wd_broken_best.pt).
    Noch offen: mit evaluate.py auf Val auswerten (Vipusiny).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
    Seit 26.11. in evaluate.py (--flip), auf dem Server noch auswerten (Val, mit und ohne).
@@ -215,9 +215,24 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Recherche-Bericht (27.11.): https://claude.ai/artifact/KuLCUkFiaa4HiD9ZG6yzvr (privat,
    Kardelen teilt ihn). Nur das beste Modell neu trainieren (ResNet-50 Regression, Einstellung
    aus Schritt 3), pro Lauf nur eine Änderung, UTKFace-Val/Test bleiben gleich.
-   a) [ ] LDS-Gewichte (Yang et al. 2021, Deep Imbalanced Regression): Bilder seltener Alter
+   a) [x] LDS-Gewichte (Yang et al. 2021, Deep Imbalanced Regression): Bilder seltener Alter
       zählen im L1-Loss mehr (1/Wurzel der geglätteten Häufigkeit). Ca. 15 Zeilen in train.py
       (--loss-weighting none|lds), ein Lauf. Zuerst machen, kein Download nötig (Vipusiny).
+      Code: PR #33 (27.11.), Gauß-Kern Breite 5, sigma 2 wie im Repo der Autoren, mittleres
+      Gewicht 1 (Trainingsdaten: 26-Jährige 0,5, 60-Jährige 1,2, 90-Jährige 3,0; die 11 % Bilder
+      ab 60 tragen ca. 25 % des Loss). Overfit-Test (100 Bilder, 30 Epochen): lernt, aber
+      langsamer als ohne LDS (Val-MAE 15,8 statt 4,1).
+      Ergebnis (Vipusiny, 27.11., Server, Einstellung aus Schritt 3, --run-name webcam_wd_lds):
+      Val-MAE 4,89 (Epoche 18) statt 4,71 ohne LDS. Pro Gruppe auf Val (ohne -> mit LDS, MAE /
+      mittlerer Fehler mit Vorzeichen / Anteil ab 10 Jahren daneben):
+      unter 30: 3,15 -> 3,44 / +1,9 -> +1,7 / 5 % -> 6 %
+      30-59:    5,83 -> 6,09 / -1,7 -> -1,2 / 16 % -> 18 %
+      ab 60:    8,03 -> 7,43 / -5,5 -> -4,0 / 32 % -> 27 % (403 Bilder, am stärksten 70-89)
+      Also ein Tausch: Ältere besser, Jüngere schlechter, Unterschätzung ab 60 bleibt (4 Jahre).
+      Nur ein Lauf ohne Seeds, vorsichtig formulieren. Für die Demo (Besucher meist 20-30)
+      Vorschlag Vipusiny: beim Modell ohne LDS bleiben. Die Tabelle kam aus einem
+      Hilfsskript, fürs Poster mit evaluate.py nachrechnen (siehe c).
+      Checkpoint models/regression_webcam_wd_lds_best.pt auf dem Server und auf Vipusinys Mac.
    b) [ ] LAGENDA als Zusatzdaten nur fürs Training (Kardelen), STEHT NOCH AUS.
       Quelle: Kuprashevich, Tolstykh 2023 (MiVOLO), https://wildchlamydia.github.io/lagenda/,
       CC BY 2.0. 67.159 Alltagsfotos (Open Images), 84.192 Personen, 0 bis 95 Jahre, Alter von
@@ -262,7 +277,7 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     und DEX trainieren, nur wenn am Ende Zeit bleibt.
   - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
-  - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf, evaluate.py mit Fehler
+  - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf (erledigt 27.11.), evaluate.py mit Fehler
     mit Vorzeichen pro Altersgruppe, train.py --extra-data für LAGENDA.
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
