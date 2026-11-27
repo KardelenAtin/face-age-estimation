@@ -197,14 +197,53 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    dann stehen (im Eval-Modus genauso, liegt also nicht an BatchNorm). Wahrscheinlich, weil
    alle 100 Fragen nur einen Score teilen: die Reihenfolge stimmt schnell, aber für einen
    kleinen Loss müssten Score und Biases noch weiter auseinander. Im vollen Lauf beobachten.
-   Noch offen: neu trainieren (ResNet-50, Einstellung aus
-   Schritt 3, --run-name webcam_wd) und mit evaluate.py auf Val auswerten. Der Checkpoint
-   models/coral_webcam_wd_best.pt auf Vipusinys Mac (17:48) ist noch vom kaputten Lauf vor dem
-   Fix, nicht verwenden.
+   Neu trainiert mit dem Fix (Vipusiny, 26.11., Server, Einstellung aus Schritt 3, --run-name
+   webcam_wd): Val-MAE 5,07 (Epoche 18), Epoche 1 schon 6,50 (kaputter Lauf: 20,17). Damit in
+   unseren Läufen schwächer als Regression (4,71) und DEX (4,95). Laut Log eingetragen von
+   Kardelen (27.11.). Der kaputte Lauf heißt auf dem Server coral_webcam_wd_broken_*.
+   Checkpoint und Log auch bei Kardelen. Der Checkpoint models/coral_webcam_wd_best.pt auf
+   Vipusinys Mac (17:48) ist noch vom kaputten Lauf vor dem Fix, nicht verwenden.
+   Noch offen: mit evaluate.py auf Val auswerten (Vipusiny).
 6. [ ] Spiegeln beim Schätzen (gespiegeltes Bild mitteln): billig, ohne Training.
    Seit 26.11. in evaluate.py (--flip), auf dem Server noch auswerten (Val, mit und ohne).
 7. Nur wenn alles andere fertig ist: ViT (teuer, wenig Daten), mehr Daten oder Vortraining
    auf großen Alters-Datensätzen (großer Aufwand), zweiter Datensatz nur als Test.
+8. [ ] Gegen die Unterschätzung Älterer (Vorschlag Kardelen, 27.11., mit Vipusiny klären).
+   Problem auf Val (Regression + DEX): unter 30 im Schnitt ca. 2 Jahre zu alt, ab 60 ca. 5,7
+   Jahre zu jung, ab 40 liegt etwa jede vierte Schätzung 10 Jahre oder mehr daneben. Grund:
+   UTKFace hat sehr viele 20-29-Jährige und wenige Ältere, das Modell zieht zur Mitte.
+   Recherche-Bericht (27.11.): https://claude.ai/artifact/KuLCUkFiaa4HiD9ZG6yzvr (privat,
+   Kardelen teilt ihn). Nur das beste Modell neu trainieren (ResNet-50 Regression, Einstellung
+   aus Schritt 3), pro Lauf nur eine Änderung, UTKFace-Val/Test bleiben gleich.
+   a) [ ] LDS-Gewichte (Yang et al. 2021, Deep Imbalanced Regression): Bilder seltener Alter
+      zählen im L1-Loss mehr (1/Wurzel der geglätteten Häufigkeit). Ca. 15 Zeilen in train.py
+      (--loss-weighting none|lds), ein Lauf. Zuerst machen, kein Download nötig (Vipusiny).
+   b) [ ] LAGENDA als Zusatzdaten nur fürs Training (Kardelen), STEHT NOCH AUS.
+      Quelle: Kuprashevich, Tolstykh 2023 (MiVOLO), https://wildchlamydia.github.io/lagenda/,
+      CC BY 2.0. 67.159 Alltagsfotos (Open Images), 84.192 Personen, 0 bis 95 Jahre, Alter von
+      Menschen geschätzt (10 Stimmen), bis ca. 65 nach Alter und Geschlecht ausgeglichen.
+      Annotation ausgezählt (27.11.): mit Gesichtern ab 100 px bleiben 30.000 Gesichter, davon
+      5.914 ab 60 (UTKFace-Train: 1.886), 2.177 ab 70 (971), ab 80 kein Gewinn (486 vs. 481).
+      Skript src/prepare_lagenda.py auf Branch feature/lagenda (27.11.): liest die Bilder aus
+      der ZIP, schneidet wie in der Demo aus (MediaPipe, 5 % Rand), speichert mit
+      UTKFace-Dateinamen (Ethnie 9 = unbekannt). Mit einer Test-ZIP geprüft, mit echten Bildern
+      noch nicht. Offen: Download der Bilder (47 GB, nur im WLAN, nach C:\data\lagenda,
+      danach löschen), Test mit --limit 50, voller Lauf, Prüfung auf doppelte Bilder gegen
+      UTKFace-Val/Test, Ausschnitte auf den Server hochladen, Lauf ca. 8.-10.12. Wenn das bis
+      ca. 8.12. nicht steht, kommt LAGENDA nur ins Paper.
+   c) [ ] Für a) und b) (Vipusiny): evaluate.py zeigt zusätzlich den mittleren Fehler mit
+      Vorzeichen pro Altersgruppe ("zu jung / zu alt", gut als Poster-Diagramm) und den Anteil
+      der Fehler ab 10 Jahren. train.py: --extra-data ORDNER hängt die Ausschnitte nur ans
+      Training (dataset.py muss nicht geändert werden, load_entries liest die Dateinamen).
+   Weitere Ergebnisse der Recherche: Ersatz-Datensatz B3FD-IWS (bereinigtes IMDB-WIKI, echtes
+   Alter, 5,73 GB). AgeDB und APPA-REAL nur als externer Test. Nicht geeignet: MORPH (Kauf,
+   Polizeifotos), AFAD/AAF/MegaAge (fast nur asiatisch), FairFace/Adience (nur Altersgruppen),
+   CACD (grobe Labels), FG-NET (zu klein). Balanced MSE, RankSim, ConR nur als verwandte
+   Arbeiten ins Paper. Wichtig fürs Paper: die UTKFace-Labels sind selbst Schätzungen.
+   Kombination ohne Training (Kardelen, 27.11., Val): ResNet-50 Regression + EfficientNet-B0
+   Regression 4,52 (Demo jetzt 4,62), Spanne trifft 70 %, ca. 70 statt 94 ms auf Kardelens
+   Laptop. Vorschlag für die KI-CON-Demo, mit Vipusiny klären. evaluate.py kann diese
+   Kombination noch nicht (--arch gilt für alle Modelle).
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
 jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
@@ -223,11 +262,15 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     und DEX trainieren, nur wenn am Ende Zeit bleibt.
   - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten.
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen).
+  - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf, evaluate.py mit Fehler
+    mit Vorzeichen pro Altersgruppe, train.py --extra-data für LAGENDA.
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
     Vipusiny (siehe Checkliste).
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
+  - Schritt 8 (Vorschlag 27.11.): LAGENDA herunterladen, vorbereiten (src/prepare_lagenda.py),
+    auf Duplikate prüfen, hochladen und trainieren. Demo evtl. auf ResNet + EfficientNet.
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
@@ -241,6 +284,10 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
 4. bis ca. 12.12.: Vipusiny erweitert evaluate.py. Messphase erledigt (Kardelen, 25.11., PR #26).
    Mitmach-Spiel: laut Vorschlag vom 25.11. Vipusiny, falls wir es machen.
+   Schritt 8 (Vorschlag 27.11.): bis ca. 2.12. LDS in train.py und Fehler mit Vorzeichen in
+   evaluate.py, ca. 3.12. Lauf mit LDS (Vipusiny). 30.11.-4.12. LAGENDA vorbereiten
+   (Kardelen), bis 7.12. --extra-data in train.py (Vipusiny), ca. 8.-10.12. Lauf mit LAGENDA
+   (Kardelen). Was bis dahin nicht fertig ist, kommt ins Paper.
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
