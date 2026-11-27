@@ -15,6 +15,7 @@ from dataset import IMG_SIZE, make_split, make_transform, parse_name  # noqa: E4
 from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa: E402
                    coral_loss, init_coral_bias, predict_age)
 from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
+from train import lds_weights  # noqa: E402
 
 
 class TestParseName(unittest.TestCase):
@@ -192,6 +193,18 @@ class TestAgeRange(unittest.TestCase):
     def test_spanne_waechst_mit_dem_alter(self):
         width = [age_range(a)[1] - age_range(a)[0] for a in (5, 25, 65)]
         self.assertTrue(width[0] < width[1] < width[2], width)
+
+
+class TestLds(unittest.TestCase):
+    def test_seltene_alter_zaehlen_mehr(self):
+        ages = [25] * 100 + [80] * 4
+        weights = lds_weights(ages)
+        self.assertGreater(weights[80].item(), weights[25].item())
+
+    def test_mittleres_gewicht_ist_1(self):
+        ages = [2] * 10 + [25] * 50 + [60] * 30 + [90] * 10
+        weights = lds_weights(ages)
+        self.assertAlmostEqual(weights[ages].mean().item(), 1.0, places=5)
 
 
 if __name__ == "__main__":
