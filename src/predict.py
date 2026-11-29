@@ -10,26 +10,32 @@ import torch
 from PIL import Image
 
 from dataset import make_transform
-from model import build_model, predict_age
+from model import build_model, model_name, predict_age
 from train import MODELS_DIR, get_device
 
-# Regression und DEX kombiniert: Mittelwert beider Schätzungen. Val-MAE 4,62 statt 4,71
-# (nur Regression) und 4,95 (nur DEX), mit den Checkpoints aus Schritt 3, Lauf vom 22.11.
-# Für nur ein Modell z. B. MODES = ["regression"] setzen.
-MODES = ["regression", "dex"]
-MODE_NAMES = {"regression": "Regression", "dex": "DEX"}
-MODEL_NAME = " und ".join(MODE_NAMES[m] for m in MODES) + (" kombiniert" if len(MODES) > 1 else "")
-# Checkpoints aus Schritt 3 (train.py --run-name webcam_wd: Webcam-Augmentation, Weight Decay,
-# sinkende Lernrate). Mit RUN_NAME = "" nimmt die Demo wieder die ersten Läufe.
-RUN_NAME = "webcam_wd"
-SUFFIX = f"_{RUN_NAME}" if RUN_NAME else ""
-CHECKPOINTS = [MODELS_DIR / f"{mode}{SUFFIX}_best.pt" for mode in MODES]
+# Modelle, zwischen denen man in der Demo wechseln kann (Tasten 1, 2, 3 ...), der erste ist der
+# Standard. Pro Eintrag: Name, die Modelle als (Architektur, Lernmethode, Run-Name), Val-MAE und
+# mittlerer Fehler ab 60 (minus = zu jung geschätzt), beides aus unseren Auswertungen auf Val
+# (CLAUDE.md, Schritt 4 bis 8). Bei mehreren Modellen nimmt die Demo den Mittelwert.
+# ResNet-50 + EfficientNet-B0 ist am genauesten (4,52 statt 4,62 mit Regression + DEX, bis 29.11.
+# in der Demo) und schneller (ca. 80 statt 110 ms pro Schätzung auf Kardelens Laptop, 29.11.).
+# Zwei verschiedene Architekturen machen verschiedene Fehler, beim Mitteln gleichen die sich aus.
+# Run "webcam_wd" = Einstellung aus Schritt 3, "webcam_wd_lds" = dazu LDS-Gewichte (Schritt 8a).
+CHOICES = [
+    ("ResNet-50 + EfficientNet-B0", [("resnet50", "regression", "webcam_wd"),
+                                     ("efficientnet_b0", "regression", "webcam_wd")], 4.52, -4.9),
+    ("ResNet-50, Regression", [("resnet50", "regression", "webcam_wd")], 4.71, -5.5),
+    ("EfficientNet-B0, Regression", [("efficientnet_b0", "regression", "webcam_wd")], 4.72, -4.3),
+    ("ResNet-50, DEX", [("resnet50", "dex", "webcam_wd")], 4.95, -5.9),
+    ("ResNet-50, CORAL", [("resnet50", "coral", "webcam_wd")], 5.07, -3.0),
+    ("ResNet-50, Regression mit LDS", [("resnet50", "regression", "webcam_wd_lds")], 4.89, -4.0),
+]
 # Altersspanne wächst mit dem Alter, weil das Modell bei Älteren ungenauer ist.
 # Halbbreite pro 10-Jahres-Gruppe des GESCHÄTZTEN Alters, von Hand festgelegt: Spanne 5 Jahre
 # bei Kindern, wächst bis 15 Jahre bei Älteren. Zwischen den Gruppenmitten wird linear
 # übergegangen, damit die Spanne nicht springt.
 # Trifft auf den Val-Daten in ca. 2 von 3 Fällen (mit den Checkpoints aus Schritt 3:
-# Kombination 69 %, Regression 69 %, DEX 67 %; mit den ersten Läufen 68 %, 66 %, 65 %).
+# ResNet + EfficientNet 70 %, Regression + DEX 69 %, Regression 69 %, DEX 67 %).
 # Zum Vergleich: so breit, dass es 80 % pro Gruppe trifft, wären es bei 20-Jährigen ca. 13 Jahre
 # Spanne gewesen, das wirkte in der Demo zu ungenau.
 GROUP_CENTERS = [5, 15, 25, 35, 45, 55, 65, 75, 85]
@@ -51,25 +57,46 @@ FACE_LOST_SECONDS = 1.0
 TRANSFORM = make_transform(train=False)
 
 
-def load_models():
-    """Gibt (liste der modelle, gerät) zurück. Vorher prüfen, ob alle CHECKPOINTS existieren."""
+def checkpoint_path(arch, mode, run):
+    """Gleicher Dateiname wie in train.py, z. B. models/efficientnet_b0_regression_webcam_wd_best.pt."""
+    return MODELS_DIR / f"{model_name(mode, arch)}_{run}_best.pt"
+
+
+def available_choices():
+    """Nur die Einträge aus CHOICES, deren Checkpoints alle in models/ liegen."""
+    return [c for c in CHOICES if all(checkpoint_path(*part).is_file() for part in c[1])]
+
+
+def load_models(choices):
+    """Lädt alle Modelle der Einträge einmal beim Start, dann geht das Wechseln ohne Wartezeit.
+    Gibt ({(architektur, lernmethode, run): modell}, gerät) zurück."""
     device = get_device()
-    models = []
-    for mode, checkpoint in zip(MODES, CHECKPOINTS):
-        model = build_model(mode, pretrained=False)  # Gewichte kommen aus dem Checkpoint
-        model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
-        models.append(model.to(device).eval())
+    models = {}
+    for _, parts, _, _ in choices:
+        for part in parts:
+            if part not in models:  # Modell, das in mehreren Einträgen vorkommt, nur einmal laden
+                arch, mode, _ = part
+                model = build_model(mode, pretrained=False, arch=arch)  # Gewichte kommen aus dem Checkpoint
+                model.load_state_dict(torch.load(checkpoint_path(*part), map_location="cpu"))
+                models[part] = model.to(device).eval()
     return models, device
 
 
 @torch.no_grad()
-def estimate_age(face_bgr, models, device):
-    """Geschätztes Alter (float) für einen Gesichtsausschnitt: Mittelwert aller Modelle."""
+def estimate_age(face_bgr, models, parts, device):
+    """Geschätztes Alter (float) für einen Gesichtsausschnitt: Mittelwert der Modelle in parts."""
     # gleiche Vorverarbeitung wie beim Training, dort kommen die Bilder als RGB von PIL
     rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
     x = TRANSFORM(Image.fromarray(rgb)).unsqueeze(0).to(device)
-    ages = [float(predict_age(model(x), mode)[0]) for model, mode in zip(models, MODES)]
+    ages = [float(predict_age(models[part](x), part[1])[0]) for part in parts]
     return sum(ages) / len(ages)
+
+
+def describe(choice):
+    """Kurzer Text für die Demos: wie genau das Modell auf unseren Val-Daten war."""
+    name, _, mae, bias60 = choice
+    return (f"{name}: im Schnitt {mae:.2f} Jahre daneben, Menschen ab 60 im Schnitt "
+            f"{-bias60:.1f} Jahre zu jung geschätzt").replace(".", ",")
 
 
 def age_range(age):

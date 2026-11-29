@@ -18,8 +18,11 @@ from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
-                     Measurement, estimate_age, load_models)
+from predict import (CHOICES, CROP_MARGIN, FOREHEAD, MODEL_EVERY, Measurement,  # noqa: E402
+                     checkpoint_path, describe, estimate_age, load_models)
+
+# vorerst fest der erste Eintrag aus CHOICES (ResNet-50 + EfficientNet-B0), Wechseln kommt noch
+CHOICE = CHOICES[0]
 
 # gleiche Farben wie in der Streamlit-Version
 BG, CARD, TEXT, MUTED, GREEN, TRACK = "#F5F7FA", "#FFFFFF", "#14304F", "#5B6F85", "#1F9D6B", "#E8EDF3"
@@ -32,7 +35,7 @@ class AgeDemo:
     def __init__(self, root):
         self.root = root
         self.detect, _, self.close_detector = make_detector()
-        self.models, self.device = load_models()
+        self.models, self.device = load_models([CHOICE])
 
         self.cap = cv2.VideoCapture(0)  # 0 = erste Kamera
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -65,7 +68,7 @@ class AgeDemo:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         info = ("Die Bilder werden nur live angezeigt und nicht gespeichert.\n"
-                f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODEL_NAME}), trainiert "
+                f"Gesichtserkennung: MediaPipe. Modell: {describe(CHOICE)}. Trainiert "
                 "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne wird mit dem Alter "
                 "breiter, weil das Modell bei Älteren ungenauer ist. Neu messen: Leertaste.")
         footer = tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
@@ -122,7 +125,7 @@ class AgeDemo:
             with self.lock:
                 face = self.latest_face if self.measurement.measuring() else None
             if face is not None:
-                age = estimate_age(face, self.models, self.device)
+                age = estimate_age(face, self.models, CHOICE[1], self.device)
                 with self.lock:
                     self.measurement.add(age)
             time.sleep(MODEL_EVERY)
@@ -232,7 +235,7 @@ class AgeDemo:
 
 
 def main():
-    missing = [str(c) for c in CHECKPOINTS if not c.is_file()]
+    missing = [str(checkpoint_path(*part)) for part in CHOICE[1] if not checkpoint_path(*part).is_file()]
     if missing:
         raise SystemExit("Checkpoint nicht gefunden: " + ", ".join(missing) + "\n"
                          "Bitte vom Server herunterladen und in den Ordner models/ legen.")

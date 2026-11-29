@@ -16,8 +16,11 @@ from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from predict import (CHECKPOINTS, CROP_MARGIN, FOREHEAD, MODEL_EVERY, MODEL_NAME,  # noqa: E402
-                     Measurement, estimate_age, load_models)
+from predict import (CHOICES, CROP_MARGIN, FOREHEAD, MODEL_EVERY, Measurement,  # noqa: E402
+                     checkpoint_path, describe, estimate_age, load_models)
+
+# vorerst fest der erste Eintrag aus CHOICES (ResNet-50 + EfficientNet-B0), Wechseln kommt noch
+CHOICE = CHOICES[0]
 
 BOX_COLOR = (107, 157, 31)  # gleiches Grün wie im Theme, OpenCV rechnet in BGR
 
@@ -53,7 +56,7 @@ def load_detector():
 
 @st.cache_resource  # Modelle nur einmal laden, nicht bei jedem Neuladen der Seite
 def get_models():
-    return load_models()
+    return load_models([CHOICE])
 
 
 def result_card(age, low, high):
@@ -126,7 +129,7 @@ def run_camera(frame_slot, result_slot, crop_slot, models, device):
             # nur während der Messphase schätzen, danach steht das Alter fest
             if face is not None and measurement.measuring() and now - last_estimate > MODEL_EVERY:
                 last_estimate = now
-                measurement.add(estimate_age(face, models, device))
+                measurement.add(estimate_age(face, models, CHOICE[1], device))
                 if crop_slot is not None:
                     crop_slot.image(cv2.cvtColor(face, cv2.COLOR_BGR2RGB), width=160,
                                     caption="Ausschnitt fürs Modell")
@@ -157,7 +160,7 @@ def main():
     st.markdown('<div class="title">KI-gestützte Altersvorhersage</div>', unsafe_allow_html=True)
     st.markdown('<div class="subtitle">Ein Gesicht. Eine KI. Eine Schätzung.</div>', unsafe_allow_html=True)
 
-    missing = [c.name for c in CHECKPOINTS if not c.is_file()]
+    missing = [checkpoint_path(*part).name for part in CHOICE[1] if not checkpoint_path(*part).is_file()]
     if missing:
         st.error("Checkpoint nicht gefunden: " + ", ".join(f"models/{m}" for m in missing) +
                  ". Bitte vom Server herunterladen und in den Ordner models/ legen.")
@@ -173,8 +176,8 @@ def main():
         result_slot = st.empty()
         crop_slot = st.empty() if show_crop else None
         st.caption("Die Bilder werden nur live angezeigt und nicht gespeichert.")
-        st.caption(f"Gesichtserkennung: MediaPipe. Modell: ResNet-50 ({MODEL_NAME}), "
-                   "trainiert auf UTKFace (Zhang, Song, Qi, CVPR 2017). "
+        st.caption(f"Gesichtserkennung: MediaPipe. Modell: {describe(CHOICE)}. "
+                   "Trainiert auf UTKFace (Zhang, Song, Qi, CVPR 2017). "
                    "Die Altersspanne wird mit dem Alter breiter, weil das Modell bei Älteren "
                    "ungenauer ist.")
 
