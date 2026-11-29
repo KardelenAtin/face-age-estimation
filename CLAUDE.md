@@ -246,7 +246,10 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
       Hilfsskript, mit evaluate.py nachgerechnet (27.11., gleiche Zahlen). Spanne trifft mit
       LDS 66,6 % statt 69,3 %.
       Checkpoint models/regression_webcam_wd_lds_best.pt auf dem Server und auf Vipusinys Mac.
-   b) [ ] LAGENDA als Zusatzdaten nur fürs Training (Kardelen), STEHT NOCH AUS.
+   b) LAGENDA als Zusatzdaten nur fürs Training: GESTRICHEN (Kardelen, 29.11., Vipusiny
+      Bescheid geben). Gründe: LDS zeigt schon den Tausch (Ältere besser, Jüngere schlechter),
+      für die Demo (Besucher meist 20-30) bringt es wenig, 47 GB Download und 1-2 Tage Arbeit.
+      Kommt ins Paper unter "Ausblick". Die Infos unten bleiben dafür stehen.
       Quelle: Kuprashevich, Tolstykh 2023 (MiVOLO), https://wildchlamydia.github.io/lagenda/,
       CC BY 2.0. 67.159 Alltagsfotos (Open Images), 84.192 Personen, 0 bis 95 Jahre, Alter von
       Menschen geschätzt (10 Stimmen), bis ca. 65 nach Alter und Geschlecht ausgeglichen.
@@ -255,16 +258,14 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
       Skript src/prepare_lagenda.py auf Branch feature/lagenda (27.11.): liest die Bilder aus
       der ZIP, schneidet wie in der Demo aus (MediaPipe, 5 % Rand), speichert mit
       UTKFace-Dateinamen (Ethnie 9 = unbekannt). Mit einer Test-ZIP geprüft, mit echten Bildern
-      noch nicht. Offen: Download der Bilder (47 GB, nur im WLAN, nach C:\data\lagenda,
-      danach löschen), Test mit --limit 50, voller Lauf, Prüfung auf doppelte Bilder gegen
-      UTKFace-Val/Test, Ausschnitte auf den Server hochladen, Lauf ca. 8.-10.12. Wenn das bis
-      ca. 8.12. nicht steht, kommt LAGENDA nur ins Paper.
-   c) [ ] Für a) und b) (Vipusiny): evaluate.py zeigt zusätzlich den mittleren Fehler mit
+      nicht (Bilder nie heruntergeladen). Kam mit PR #32 auf main und wird wieder entfernt
+      (29.11., Branch chore/remove-lagenda), bleibt in der Git-Historie.
+   c) [x] Für a) und b) (Vipusiny): evaluate.py zeigt zusätzlich den mittleren Fehler mit
       Vorzeichen pro Altersgruppe ("zu jung / zu alt", gut als Poster-Diagramm) und den Anteil
       der Fehler ab 10 Jahren. Erledigt in PR #34 (27.11.): auch gesamt und als Bereiche
       0-29 / 30-59 / 60+, neue Spalten Fehler_Vorzeichen und Anteil_ab_10 in results.csv und
-      results_groups.csv, beide CSVs jetzt in der .gitignore. Noch offen: train.py: --extra-data ORDNER hängt die Ausschnitte nur ans
-      Training (dataset.py muss nicht geändert werden, load_entries liest die Dateinamen).
+      results_groups.csv, beide CSVs jetzt in der .gitignore. --extra-data in train.py ist
+      nicht mehr nötig, weil LAGENDA gestrichen ist.
    Weitere Ergebnisse der Recherche: Ersatz-Datensatz B3FD-IWS (bereinigtes IMDB-WIKI, echtes
    Alter, 5,73 GB). AgeDB und APPA-REAL nur als externer Test. Nicht geeignet: MORPH (Kauf,
    Polizeifotos), AFAD/AAF/MegaAge (fast nur asiatisch), FairFace/Adience (nur Altersgruppen),
@@ -274,6 +275,13 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Regression 4,52 (Demo jetzt 4,62), Spanne trifft 70 %, ca. 70 statt 94 ms auf Kardelens
    Laptop. Vorschlag für die KI-CON-Demo, mit Vipusiny klären. evaluate.py kann diese
    Kombination noch nicht (--arch gilt für alle Modelle).
+   Mit Spiegeln (Kardelen, 29.11., Laptop, Val, Hilfsskript; Vipusinys Werte für Regression +
+   Spiegeln 4,62 und Regression + DEX + Spiegeln 4,58 kommen genauso heraus): ResNet +
+   EfficientNet + Spiegeln 4,48 (ca. 140 ms), alle drei + Spiegeln 4,47 (ca. 234 ms), alle
+   drei 4,49 (ca. 117 ms). Spiegeln bringt bei ResNet + EfficientNet also nur 0,04 (Rauschen)
+   bei doppelter Zeit. Ab 60 im Schnitt: ResNet + EfficientNet -4,9, Regression + DEX -5,7,
+   EfficientNet allein -4,3 (unterschätzt Ältere am wenigsten). Zeiten aus den Einzelzeiten pro
+   Modell geschätzt. Vorschlag Kardelen bleibt ResNet + EfficientNet ohne Spiegeln.
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
 jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
@@ -293,14 +301,15 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 5: CORAL (in model.py, --mode coral): Fix für die Start-Biases in PR #28 (26.11.), Overfit-Test, trainieren und auswerten (alles erledigt 27.11.).
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen, erledigt 27.11.).
   - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf (erledigt 27.11.), evaluate.py mit Fehler
-    mit Vorzeichen pro Altersgruppe (erledigt 27.11.), train.py --extra-data für LAGENDA.
+    mit Vorzeichen pro Altersgruppe (erledigt 27.11.). --extra-data entfällt (LAGENDA gestrichen).
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
     Vipusiny (siehe Checkliste).
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
-  - Schritt 8 (Vorschlag 27.11.): LAGENDA herunterladen, vorbereiten (src/prepare_lagenda.py),
-    auf Duplikate prüfen, hochladen und trainieren. Demo evtl. auf ResNet + EfficientNet.
+  - Schritt 8: Recherche und src/prepare_lagenda.py (27.11.), LAGENDA dann gestrichen (29.11.).
+    Als Ausgleich noch besprechen, was Kardelen statt LAGENDA übernimmt (Vorschlag: Demo auf
+    ResNet + EfficientNet umstellen, falls wir das so entscheiden, und das Poster-Layout).
 - Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
   hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
@@ -314,10 +323,9 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
 4. bis ca. 12.12.: Vipusiny erweitert evaluate.py. Messphase erledigt (Kardelen, 25.11., PR #26).
    Mitmach-Spiel: laut Vorschlag vom 25.11. Vipusiny, falls wir es machen.
-   Schritt 8 (Vorschlag 27.11.): bis ca. 2.12. LDS in train.py und Fehler mit Vorzeichen in
-   evaluate.py, ca. 3.12. Lauf mit LDS (Vipusiny). 30.11.-4.12. LAGENDA vorbereiten
-   (Kardelen), bis 7.12. --extra-data in train.py (Vipusiny), ca. 8.-10.12. Lauf mit LAGENDA
-   (Kardelen). Was bis dahin nicht fertig ist, kommt ins Paper.
+   Schritt 8: LDS und Fehler mit Vorzeichen erledigt (Vipusiny, 27.11.), LAGENDA gestrichen
+   (29.11.). Noch zu entscheiden: welches Modell die Demo auf der KI-CON nutzt (siehe Schritt 6
+   und 8).
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
