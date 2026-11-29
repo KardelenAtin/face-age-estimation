@@ -38,9 +38,9 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 - **Daten:** UTKFace (siehe Abschnitt Daten)
 - **Modelle:** ResNet-50 und zum Vergleich das kleinere EfficientNet-B0, beide mit
   ImageNet-Gewichten (Transfer Learning)
-- **Lernmethoden:** direkte Regression (1 Ausgang, L1-Loss) und DEX (101 Altersklassen,
-  Cross-Entropy, Alter als Erwartungswert). Die Demo nimmt den Mittelwert aus beiden.
-  Als dritte Methode ist CORAL eingebaut (ordinale Regression, noch nicht trainiert).
+- **Lernmethoden:** direkte Regression (1 Ausgang, L1-Loss), DEX (101 Altersklassen,
+  Cross-Entropy, Alter als Erwartungswert) und CORAL (ordinale Regression). Die Demo nimmt
+  den Mittelwert aus ResNet-50 und EfficientNet-B0, beide mit Regression.
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
@@ -128,11 +128,15 @@ python demo.py
 python -m streamlit run app.py
 ```
 
-Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` und
-`models/dex_webcam_wd_best.pt` (trainiert mit `--augment webcam --weight-decay 1e-4
---lr-schedule cosine --run-name webcam_wd`).
+Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` (ResNet-50) und
+`models/efficientnet_b0_regression_webcam_wd_best.pt` (EfficientNet-B0, mit `--arch
+efficientnet_b0`), beide trainiert mit `--mode regression --augment webcam --weight-decay 1e-4
+--lr-schedule cosine --run-name webcam_wd`. Die Liste der Modelle steht in `CHOICES` in
+`src/predict.py` (dort auch DEX, CORAL und Regression mit LDS). Die Demos nutzen vorerst den
+ersten Eintrag, ein Wechsel zwischen den Modellen in der Demo ist geplant.
 
-Die trainierten Checkpoints (ca. 95 MB pro Modell) liegen nicht im Repository.
+Die trainierten Checkpoints (ca. 90 MB für ResNet-50, 16 MB für EfficientNet-B0) liegen nicht
+im Repository.
 
 ## Projektstruktur
 
