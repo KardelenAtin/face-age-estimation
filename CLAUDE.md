@@ -116,22 +116,21 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
-Demo (Stand 25.11.2026):
+Demo (Stand 29.11.2026):
 - Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
   Vorschlag Kardelen (29.11.): demo.py nehmen und app.py danach löschen, dann gibt es weniger
   Code zu erklären und nur eine Oberfläche, in die Modellwechsel und Spiel eingebaut werden.
-- Modelle der Demo (Vorschlag in PR feature/demo-resnet-effnet, 29.11.): Mittelwert aus
-  ResNet-50 und EfficientNet-B0 (beide Regression), Val-MAE 4,52, ca. 80 statt 110 ms pro
-  Schätzung. Liste aller wählbaren Modelle in CHOICES in src/predict.py. Bis zum Merge gilt
-  noch der folgende Punkt.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
-  (MODES, RUN_NAME, Zuschnitt, Messphase). Die Demo nimmt den Mittelwert aus Regression und DEX
-  mit den Checkpoints aus Schritt 3 (models/regression_webcam_wd_best.pt und
-  models/dex_webcam_wd_best.pt, seit 22.11.): Val-MAE 4,62 (Regression allein 4,71, DEX 4,95).
-  Mit den ersten Läufen waren es 4,78 (4,94 / 5,12). Gleiche Vorverarbeitung wie im Training
-  (make_transform in src/dataset.py), Messphase (siehe unten), Modell alle 0,3 s.
+  (CHOICES, Zuschnitt, Messphase). Seit 29.11. (PR #36) nimmt die Demo den Mittelwert aus
+  ResNet-50 und EfficientNet-B0, beide Regression, Checkpoints aus Schritt 3 und 4
+  (models/regression_webcam_wd_best.pt und models/efficientnet_b0_regression_webcam_wd_best.pt):
+  Val-MAE 4,52, ca. 80 statt 110 ms pro Schätzung auf Kardelens Laptop. Vorher Regression + DEX
+  (4,62, seit 22.11.), mit den ersten Läufen 4,78. Alle wählbaren Modelle stehen in CHOICES,
+  die Demos nutzen vorerst fest den ersten Eintrag (Wechseln: Vipusiny, siehe Checkliste).
+  Gleiche Vorverarbeitung wie im Training (make_transform in src/dataset.py), Messphase (siehe
+  unten), Modell alle 0,3 s.
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
   einer Fake-Kamera (30 Bilder/s) gemessen: 29,5 Bilder/s, längste Pause 49 ms, auch mit
   beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU).
