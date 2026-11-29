@@ -38,8 +38,15 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   mit Spalten Architektur, Modus, Run, Spiegeln, Trefferquote und Breite der Spanne.
 - ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
   (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
-- [ ] Demo (Kardelen) mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
-  25.11. auf main (PR #26). Stand siehe "Demo" unten.
+- [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
+  25.11. auf main (PR #26). Stand siehe "Demo" unten. Seit 29.11.: src/predict.py bei
+  Kardelen, demo.py und app.py bei Vipusiny (siehe Aufteilung).
+- [ ] Modellwechsel in der Demo (Vipusiny, seit 29.11.): Tasten 1, 2, 3 ... in demo.py bzw.
+  Auswahlfeld in app.py, dazu Anzeige von Modell, Genauigkeit (describe) und Rechenzeit.
+  Grundlage ist CHOICES in src/predict.py (Kardelen, PR feature/demo-resnet-effnet):
+  available_choices(), load_models(choices), estimate_age(face, models, parts, device),
+  describe(choice). Kardelen hatte eine Version schon gebaut und getestet (liegt bei ihr als
+  Patch), Vipusiny entscheidet, ob sie die als Vorlage nimmt oder selbst schreibt.
 - [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Vorschlag Kardelen
   (25.11., mit Vipusiny klären): Vipusiny übernimmt das Spiel. Kardelen ist unsicher, ob das
   Spiel gut ankommt, deshalb erst gemeinsam entscheiden, ob und wie wir es machen. Technik noch
@@ -72,10 +79,12 @@ Termine:
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
   src/train.py.
-- Kardelen: Demo, README.
+- Kardelen: src/predict.py (Modelle der Demo, Altersspanne, Messphase), README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
-  Mitmach-Spiel (Vorschlag Kardelen vom 25.11., noch bestätigen, siehe Checkliste).
+  Seit 29.11. (Vorschlag Kardelen, noch bestätigen): demo.py und app.py, also Modellwechsel
+  und Mitmach-Spiel (falls wir es machen, siehe Checkliste). Kardelen hat beide gebaut und
+  erklärt sie Vipusiny bei Bedarf.
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
   Poster: Methode, Ergebnisse, Fazit.
 - Experimente und Trainingsläufe teilen wir gleich auf, siehe "Aufteilung dafür" im
@@ -111,6 +120,12 @@ Demo (Stand 25.11.2026):
 - Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
+  Vorschlag Kardelen (29.11.): demo.py nehmen und app.py danach löschen, dann gibt es weniger
+  Code zu erklären und nur eine Oberfläche, in die Modellwechsel und Spiel eingebaut werden.
+- Modelle der Demo (Vorschlag in PR feature/demo-resnet-effnet, 29.11.): Mittelwert aus
+  ResNet-50 und EfficientNet-B0 (beide Regression), Val-MAE 4,52, ca. 80 statt 110 ms pro
+  Schätzung. Liste aller wählbaren Modelle in CHOICES in src/predict.py. Bis zum Merge gilt
+  noch der folgende Punkt.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
   (MODES, RUN_NAME, Zuschnitt, Messphase). Die Demo nimmt den Mittelwert aus Regression und DEX
   mit den Checkpoints aus Schritt 3 (models/regression_webcam_wd_best.pt und
@@ -310,8 +325,9 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 8: Recherche und src/prepare_lagenda.py (27.11.), LAGENDA dann gestrichen (29.11.).
     Als Ausgleich noch besprechen, was Kardelen statt LAGENDA übernimmt (Vorschlag: Demo auf
     ResNet + EfficientNet umstellen, falls wir das so entscheiden, und das Poster-Layout).
-- Kardelen ändert train.py, model.py und evaluate.py nicht. Braucht sie dort etwas, steht es
-  hier als Aufgabe für Vipusiny. Ausgewertet wird alles mit evaluate.py, damit es
+- Kardelen ändert train.py, model.py und evaluate.py nicht, seit 29.11. auch demo.py und app.py
+  nicht. Vipusiny ändert src/predict.py nicht. Braucht eine etwas in der Datei der anderen,
+  steht es hier als Aufgabe für die andere. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
 Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
 1. [x] 22.11.: Vipusiny hat die Optionen für Schritt 3 in train.py eingebaut (PR #22).
