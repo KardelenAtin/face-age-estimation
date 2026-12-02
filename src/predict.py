@@ -82,14 +82,34 @@ def load_models(choices):
     return models, device
 
 
+def to_tensor(face_bgr, device):
+    """Gesichtsausschnitt (BGR von OpenCV) -> Tensor mit derselben Vorverarbeitung wie beim
+    Training, dort kommen die Bilder als RGB von PIL."""
+    rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
+    return TRANSFORM(Image.fromarray(rgb)).unsqueeze(0).to(device)
+
+
 @torch.no_grad()
 def estimate_age(face_bgr, models, parts, device):
     """Geschätztes Alter (float) für einen Gesichtsausschnitt: Mittelwert der Modelle in parts."""
-    # gleiche Vorverarbeitung wie beim Training, dort kommen die Bilder als RGB von PIL
-    rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
-    x = TRANSFORM(Image.fromarray(rgb)).unsqueeze(0).to(device)
+    x = to_tensor(face_bgr, device)
     ages = [float(predict_age(models[part](x), part[1])[0]) for part in parts]
     return sum(ages) / len(ages)
+
+
+@torch.no_grad()
+def estimate_each(face_bgr, models, choices, device):
+    """Schätzung jedes Eintrags einzeln, z. B. um in der Demo alle Modelle nebeneinander zu
+    zeigen. Gibt eine Liste (name, alter) in der Reihenfolge von choices zurück."""
+    x = to_tensor(face_bgr, device)
+    single = {}  # jedes Modell nur einmal rechnen, auch wenn es in mehreren Einträgen vorkommt
+    results = []
+    for name, parts, _, _ in choices:
+        for part in parts:
+            if part not in single:
+                single[part] = float(predict_age(models[part](x), part[1])[0])
+        results.append((name, sum(single[part] for part in parts) / len(parts)))
+    return results
 
 
 def describe(choice):
