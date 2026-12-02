@@ -296,6 +296,40 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    bei doppelter Zeit. Ab 60 im Schnitt: ResNet + EfficientNet -4,9, Regression + DEX -5,7,
    EfficientNet allein -4,3 (unterschätzt Ältere am wenigsten). Zeiten aus den Einzelzeiten pro
    Modell geschätzt. Vorschlag Kardelen bleibt ResNet + EfficientNet ohne Spiegeln.
+9. [ ] Welches Modell ist in welcher Gruppe am besten? (Idee vom Prof, Gespräch ca. 1.12.:
+   für die KI-CON zeigen, z. B. "dieses Modell ist ab diesem Alter besser", und wie es bei
+   Geschlecht und Ethnie aussieht. Dafür kein neues Training, LAGENDA bleibt gestrichen.)
+   Erste Auswertung (Kardelen, 2.12., Laptop, Val, Hilfsskript, gespeicherte Schätzungen von
+   ResNet Reg, EffNet Reg, ResNet DEX, ResNet CORAL und der Kombi ResNet + EfficientNet).
+   "Echt besser" = gepaarter Bootstrap über dieselben Bilder, 95-%-Intervall ohne die 0:
+   - Alter (MAE): 0-19 und 30-49 ist die Kombi am besten. 20-29 ist CORAL echt besser (2,79 statt
+     3,36, n = 1127), 80+ auch (6,75 statt 7,77, Unterschätzung -2,7 statt -5,6, nur n = 89).
+     50-79 sind ResNet bzw. EfficientNet allein knapp besser, aber Zufall möglich. CORAL ist
+     dafür echt schlechter bei 10-19 (6,07 statt 3,98) und ab 60 insgesamt. Ab 60 unterschätzen
+     alle Modelle, CORAL am wenigsten. Kein Modell ist überall am besten.
+   - Geschlecht: gesamt Frauen genauer (4,12 statt 4,88, Kombi), aber innerhalb der
+     Altersbereiche gemischt: unter 30 Frauen genauer (2,56 statt 3,57), 30-59 Männer (5,44
+     statt 6,11), ab 60 Männer (7,23 statt 7,69). Der Gesamtunterschied kommt also vor allem
+     daher, dass im Datensatz mehr junge Frauen sind.
+   - Ethnie: ohne Bereinigung Asian 3,11, Others 3,55, Indian 4,45, Black 4,78, White 5,04
+     (Kombi). Altersbereinigt (MAE pro Bereich 0-29/30-59/60+, gewichtet mit der
+     Altersverteilung aller Val-Bilder 51/38/11 %): White 4,69, Indian 4,76, Black 4,82, also
+     fast gleich, Asian 3,81 bleibt niedriger. Others nicht bereinigbar (nur 2 Bilder ab 60).
+     Kein Modell ist für eine Ethnie besonders gut, die Reihenfolge ist überall ähnlich.
+     Vorsichtig formulieren: Kategorien grob und vom Datensatz vorgegeben, kleine Gruppen
+     (z. B. Asian ab 60: 35 Bilder), Gender Shades zitieren.
+   - Modell nach dem geschätzten Alter wählen (20-29 und 80+ CORAL, sonst Kombi): 4,55 statt
+     4,52, bringt nichts, weil das geschätzte Alter zu ungenau ist. Alle drei gemittelt 4,48.
+   Alles nur auf Val und nur ein Lauf pro Modell, Endzahlen am 14.12. vom Testset.
+   Aufteilung (Vorschlag Kardelen, 2.12.):
+   - Vipusiny: evaluate.py um die Altersbereinigung erweitern (Ethnie und Geschlecht je
+     Altersbereich) und die Testzahlen pro Modell und Gruppe erzeugen (auch CORAL und die
+     Kombi ResNet + EfficientNet). demo.py: nach der Messphase die Schätzungen aller Modelle
+     nebeneinander zeigen (mit Modellwechsel, siehe Checkliste).
+   - Kardelen: neue Datei src/plot_groups.py, liest results_groups.csv und macht die
+     Poster-Diagramme (MAE und Fehler mit Vorzeichen nach Altersgruppe, eine Linie pro Modell;
+     Geschlecht/Ethnie vorher und altersbereinigt). src/predict.py: Funktion, die jedes Modell
+     einzeln schätzen lässt (für die Anzeige aller Schätzungen in der Demo).
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
 jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
@@ -316,6 +350,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen, erledigt 27.11.).
   - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf (erledigt 27.11.), evaluate.py mit Fehler
     mit Vorzeichen pro Altersgruppe (erledigt 27.11.). --extra-data entfällt (LAGENDA gestrichen).
+  - Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py, Testzahlen pro Modell und
+    Gruppe, in demo.py alle Schätzungen nebeneinander.
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
     Vipusiny (siehe Checkliste).
@@ -324,6 +360,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 8: Recherche und src/prepare_lagenda.py (27.11.), LAGENDA dann gestrichen (29.11.).
     Als Ausgleich noch besprechen, was Kardelen statt LAGENDA übernimmt (Vorschlag: Demo auf
     ResNet + EfficientNet umstellen, falls wir das so entscheiden, und das Poster-Layout).
+  - Schritt 9 (Vorschlag 2.12.): erste Auswertung nach Gruppen (erledigt 2.12.),
+    src/plot_groups.py für die Poster-Diagramme, in src/predict.py jedes Modell einzeln schätzen.
 - Kardelen ändert train.py, model.py und evaluate.py nicht, seit 29.11. auch demo.py und app.py
   nicht. Vipusiny ändert src/predict.py nicht. Braucht eine etwas in der Datei der anderen,
   steht es hier als Aufgabe für die andere. Ausgewertet wird alles mit evaluate.py, damit es
@@ -341,6 +379,9 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    Schritt 8: LDS und Fehler mit Vorzeichen erledigt (Vipusiny, 27.11.), LAGENDA gestrichen
    (29.11.). Noch zu entscheiden: welches Modell die Demo auf der KI-CON nutzt (siehe Schritt 6
    und 8).
+   Schritt 9 (Vorschlag 2.12.): bis ca. 12.12. Altersbereinigung in evaluate.py und Anzeige
+   aller Schätzungen in demo.py (Vipusiny), Funktion in predict.py und plot_groups.py
+   (Kardelen, die Diagramme erst mit den Val-Zahlen testen, nach dem 14.12. mit Testzahlen).
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
