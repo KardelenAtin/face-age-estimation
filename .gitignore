@@ -26,6 +26,9 @@ Thumbs.db
 # Trainingsverlauf (pro Rechner)
 *_log.csv
 
+# Diagramme von src/plot_groups.py (lassen sich jederzeit neu erzeugen)
+figures/
+
 # Ergebnisse von evaluate.py (pro Rechner)
 /results.csv
 /results_groups.csv
