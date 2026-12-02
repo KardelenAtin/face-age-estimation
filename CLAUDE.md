@@ -330,6 +330,29 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
      Poster-Diagramme (MAE und Fehler mit Vorzeichen nach Altersgruppe, eine Linie pro Modell;
      Geschlecht/Ethnie vorher und altersbereinigt). src/predict.py: Funktion, die jedes Modell
      einzeln schätzen lässt (für die Anzeige aller Schätzungen in der Demo).
+     Stand 2.12.: beides fertig (PR feature/group-plots), estimate_each() in predict.py, mit
+     einer Test-CSV aus den Val-Schätzungen geprüft.
+   Damit es zusammenpasst (für Vipusiny):
+   - plot_groups.py zeichnet altersbereinigte Balken, wenn results_groups.csv Zeilen mit der
+     Art "Geschlecht altersbereinigt" bzw. "Ethnie altersbereinigt" hat (gleiche Spalten:
+     Modell, Split, Art, Gruppe, N, MAE, Fehler_Vorzeichen, Anteil_ab_10).
+   - Die Kombi heißt in plot_groups.py "regression_webcam_wd+efficientnet_b0_regression_webcam_wd"
+     (so wie evaluate.py sie mit --checkpoint benennt). evaluate.py braucht dafür eine
+     Architektur pro Modell, bisher gilt --arch für alle.
+   - Die results_groups.csv auf dem Server ist veraltet (vor dem 27.11.: alte Modelle
+     regression_best/dex_best, ohne Fehler_Vorzeichen), nicht fürs Poster nehmen.
+   - Vipusiny schickt Kardelen die neue results_groups.csv (erst Val, ab 14.12. Test), sie
+     steht in der .gitignore und geht nicht über GitHub. Dann: python src/plot_groups.py
+     --split val bzw. --split test.
+   Gestaltung der Poster-Diagramme (Vorschlag Kardelen, 2.12., mit Vipusiny klären):
+   Vipusiny macht die Diagramme kreativer und erzählt damit eine Geschichte (der Prof hat
+   evtl. so etwas gesagt, Kardelen fragt nach). Ideen: Streifen "Wer gewinnt wo?" (pro
+   Altersgruppe die Farbe des besten Modells), Demo-Kombi kräftig und die anderen blasser,
+   kurze Botschaften direkt im Diagramm (z. B. "Alle Modelle schätzen Ältere zu jung"),
+   Fläche über/unter der Nulllinie getönt, Farben und Schrift wie im Poster. Am besten mit den
+   Endzahlen vom 14.12. Grundlage ist src/plot_groups.py (Kardelen): Änderungen per PR an
+   Kardelen oder die Datei geht ganz an Vipusiny, das entscheiden wir. Als Ausgleich übernimmt
+   Kardelen das Poster-Layout und die Texte (Problem, Daten, Demo).
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
 jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
