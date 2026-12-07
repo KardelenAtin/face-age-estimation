@@ -59,7 +59,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
   Seit 25.11. auch Tests für die Messphase (Measurement, Zeit von Hand übergeben), CORAL und
-  alle Architekturen mit allen Lernmethoden (23 Tests seit PR #28, lokal ca. 2 s).
+  alle Architekturen mit allen Lernmethoden (26 Tests seit PR #34, auch LDS und group_stats, lokal ca. 2 s).
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
@@ -120,6 +120,8 @@ Demo (Stand 29.11.2026):
 - Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
+  Test auf Vipusinys Mac (27.11., noch mit Regression + DEX, vor PR #36): app.py lief gut.
+  demo.py startet und läuft ohne Fehlermeldung, ob es flüssig läuft, noch festhalten.
   Vorschlag Kardelen (29.11.): demo.py nehmen und app.py danach löschen, dann gibt es weniger
   Code zu erklären und nur eine Oberfläche, in die Modellwechsel und Spiel eingebaut werden.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
