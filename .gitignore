@@ -29,6 +29,9 @@ Thumbs.db
 # Diagramme von src/plot_groups.py (lassen sich jederzeit neu erzeugen)
 figures/
 
+# Spielstand der Demo (Ergebnisse vom Stand, bleiben auf dem Laptop)
+spielstand.csv
+
 # Ergebnisse von evaluate.py (pro Rechner)
 /results.csv
 /results_groups.csv
