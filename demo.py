@@ -1,8 +1,9 @@
 """Demo als Fenster (Tkinter): Webcam -> Gesichtserkennung -> Zuschnitt -> geschätztes Alter.
 
-Start: python demo.py   (Vollbild an/aus: F11, neu messen: Leertaste, Beenden: Esc)
-Braucht die Checkpoints aus src/predict.py, z. B. models/regression_webcam_wd_best.pt (vom Server
-herunterladen, nicht über GitHub).
+Start: python demo.py   (Modell wechseln: Tasten 1, 2, 3 ..., Vollbild an/aus: F11,
+neu messen: Leertaste, Beenden: Esc)
+Braucht die Checkpoints aus CHOICES in src/predict.py, z. B. models/regression_webcam_wd_best.pt
+(vom Server herunterladen, nicht über GitHub). Modelle ohne Checkpoint fehlen in der Auswahl.
 Tkinter statt Streamlit, weil das Kamerabild im Browser auf Kardelens Laptop geruckelt hat.
 """
 import sys
@@ -19,10 +20,7 @@ from webcam_face_demo import crop_face, make_detector
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from predict import (CHOICES, CROP_MARGIN, FOREHEAD, MODEL_EVERY, Measurement,  # noqa: E402
-                     checkpoint_path, describe, estimate_age, load_models)
-
-# vorerst fest der erste Eintrag aus CHOICES (ResNet-50 + EfficientNet-B0), Wechseln kommt noch
-CHOICE = CHOICES[0]
+                     available_choices, checkpoint_path, describe, estimate_each, load_models)
 
 # gleiche Farben wie in der Streamlit-Version
 BG, CARD, TEXT, MUTED, GREEN, TRACK = "#F5F7FA", "#FFFFFF", "#14304F", "#5B6F85", "#1F9D6B", "#E8EDF3"
@@ -32,10 +30,13 @@ BAR_WIDTH = 320
 
 
 class AgeDemo:
-    def __init__(self, root):
+    def __init__(self, root, choices):
         self.root = root
         self.detect, _, self.close_detector = make_detector()
-        self.models, self.device = load_models([CHOICE])
+        # alle Modelle einmal beim Start laden, dann geht das Wechseln ohne Wartezeit
+        self.choices = choices
+        self.models, self.device = load_models(choices)
+        self.index = 0  # gewählter Eintrag, Standard ist der erste (ResNet-50 + EfficientNet-B0)
 
         self.cap = cv2.VideoCapture(0)  # 0 = erste Kamera
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -46,7 +47,10 @@ class AgeDemo:
         # dass nicht beide gleichzeitig darauf zugreifen.
         self.lock = threading.Lock()
         self.latest_face = None  # neuester Gesichtsausschnitt, kommt von der Kamera-Schleife
-        self.measurement = Measurement()  # Messphase, der Modell-Thread trägt die Schätzungen ein
+        # eine Messphase pro Modell, alle laufen gleichzeitig auf denselben Bildern. So steht nach
+        # der Messung für jedes Modell ein Ergebnis fest und man kann ohne neues Messen wechseln.
+        self.measurements = [Measurement() for _ in choices]
+        self.last_ms = None  # Rechenzeit der letzten Schätzung (alle Modelle zusammen)
         self.running = True
         self.after_id = None  # nächster geplanter Aufruf von update_frame
 
@@ -68,9 +72,10 @@ class AgeDemo:
                  fg=MUTED, bg=BG).pack(anchor="w")
 
         info = ("Die Bilder werden nur live angezeigt und nicht gespeichert.\n"
-                f"Gesichtserkennung: MediaPipe. Modell: {describe(CHOICE)}. Trainiert "
-                "auf UTKFace (Zhang, Song, Qi, CVPR 2017). Die Altersspanne wird mit dem Alter "
-                "breiter, weil das Modell bei Älteren ungenauer ist. Neu messen: Leertaste.")
+                "Gesichtserkennung: MediaPipe. Alle Modelle trainiert auf UTKFace (Zhang, Song, "
+                "Qi, CVPR 2017). Die Altersspanne wird mit dem Alter breiter, weil die Modelle "
+                "bei Älteren ungenauer sind. Modell wechseln: Tasten 1 bis "
+                f"{len(self.choices)}. Neu messen: Leertaste.")
         footer = tk.Label(self.root, text=info, font=(FONT, 10), fg=MUTED, bg=BG, anchor="w",
                           justify="left")
         footer.pack(side="bottom", fill="x", padx=40, pady=(0, 16))
@@ -109,6 +114,24 @@ class AgeDemo:
             tk.Label(scale, text=text, font=(FONT, 10), fg=MUTED, bg=CARD).pack(side=side_)
         tk.Label(scale, text="50", font=(FONT, 10), fg=MUTED, bg=CARD).pack()
 
+        # zweite Karte: alle Modelle nebeneinander, das gewählte grün
+        compare = tk.Frame(side, bg=CARD, padx=28, pady=16,
+                           highlightthickness=1, highlightbackground="#E3E8EF")
+        compare.pack(fill="x", pady=(16, 0))
+        tk.Label(compare, text="Alle Modelle", font=(FONT, 13, "bold"), fg=MUTED,
+                 bg=CARD).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.rows = []  # pro Modell (Label Name, Label Alter)
+        for i, (name, _, _, _) in enumerate(self.choices):
+            name_label = tk.Label(compare, text=f"{i + 1}  {name}", font=(FONT, 12), bg=CARD)
+            name_label.grid(row=i + 1, column=0, sticky="w")
+            age_label = tk.Label(compare, font=(FONT, 12), bg=CARD, width=4, anchor="e")
+            age_label.grid(row=i + 1, column=1, sticky="e", padx=(24, 0))
+            self.rows.append((name_label, age_label))
+        self.model_label = tk.Label(compare, font=(FONT, 10), fg=MUTED, bg=CARD, justify="left",
+                                    wraplength=BAR_WIDTH)
+        self.model_label.grid(row=len(self.choices) + 1, column=0, columnspan=2, sticky="w",
+                              pady=(10, 0))
+
         self.show_crop = tk.BooleanVar(value=False)
         tk.Checkbutton(side, text="Ausschnitt fürs Modell zeigen", variable=self.show_crop,
                        font=(FONT, 11), fg=TEXT, bg=BG, activebackground=BG,
@@ -120,14 +143,19 @@ class AgeDemo:
 
     def model_loop(self):
         """Läuft im eigenen Thread: schätzt während der Messphase alle MODEL_EVERY Sekunden
-        das Alter. Ist die Messung fertig, rechnet das Modell nicht weiter."""
+        das Alter mit allen Modellen. Ist die Messung fertig, rechnen die Modelle nicht weiter."""
         while self.running:
             with self.lock:
-                face = self.latest_face if self.measurement.measuring() else None
+                # alle Messungen starten und enden gleichzeitig, darum reicht es, eine zu fragen
+                face = self.latest_face if self.measurements[0].measuring() else None
             if face is not None:
-                age = estimate_age(face, self.models, CHOICE[1], self.device)
+                start = time.perf_counter()
+                results = estimate_each(face, self.models, self.choices, self.device)
+                ms = (time.perf_counter() - start) * 1000
                 with self.lock:
-                    self.measurement.add(age)
+                    for measurement, (_, age) in zip(self.measurements, results):
+                        measurement.add(age)
+                    self.last_ms = ms
             time.sleep(MODEL_EVERY)
 
     def update_frame(self):
@@ -162,10 +190,15 @@ class AgeDemo:
                 top = max(y - int(h * FOREHEAD), 0)
                 cv2.rectangle(frame, (x, top), (x + w, y + h), BOX_COLOR, 3)
 
+        now = time.perf_counter()  # gleiche Zeit für alle Messungen, damit sie gleich laufen
         with self.lock:
             self.latest_face = face
-            progress = self.measurement.update(face is not None, time.perf_counter())
-            result, measuring = self.measurement.result, self.measurement.measuring()
+            progresses = [m.update(face is not None, now) for m in self.measurements]
+            results = [m.result for m in self.measurements]
+            measuring = self.measurements[self.index].measuring()
+            ms = self.last_ms
+        result, progress = results[self.index], progresses[self.index]
+        self.show_all(results, ms)
         if result:
             self.show_result(*result)
         elif measuring:
@@ -205,6 +238,23 @@ class AgeDemo:
         # Skala 0 bis 100 Jahre auf die Breite des Balkens umrechnen
         self.bar.coords(self.bar_fill, BAR_WIDTH * low / 100, 0, BAR_WIDTH * high / 100, 12)
 
+    def show_all(self, results, ms):
+        """Karte "Alle Modelle": Schätzung pro Modell, das gewählte grün und fett."""
+        for i, ((name_label, age_label), result) in enumerate(zip(self.rows, results)):
+            color = GREEN if i == self.index else TEXT
+            weight = "bold" if i == self.index else "normal"
+            name_label.configure(fg=color, font=(FONT, 12, weight))
+            age_label.configure(fg=color, font=(FONT, 12, weight),
+                                text=str(result[0]) if result else "-")
+        text = describe(self.choices[self.index])
+        if ms is not None:
+            text += f". Rechenzeit für alle {len(self.choices)} Einträge zusammen: {ms:.0f} ms"
+        self.model_label.configure(text=text)
+
+    def select(self, index):
+        """Taste 1, 2, 3 ...: anderes Modell groß anzeigen, ohne neu zu messen."""
+        self.index = index
+
     def show_progress(self, progress):
         self.show_message("Wird gemessen ...", "Bitte kurz stillhalten.")
         # Balken läuft während der Messphase von links nach rechts voll
@@ -212,7 +262,8 @@ class AgeDemo:
 
     def restart_measurement(self, event=None):
         with self.lock:
-            self.measurement.restart()
+            for measurement in self.measurements:
+                measurement.restart()
 
     def show_message(self, title, text):
         self.title_label.configure(text=title)
@@ -235,8 +286,9 @@ class AgeDemo:
 
 
 def main():
-    missing = [str(checkpoint_path(*part)) for part in CHOICE[1] if not checkpoint_path(*part).is_file()]
-    if missing:
+    choices = available_choices()  # nur Modelle, deren Checkpoints in models/ liegen
+    if not choices:
+        missing = [str(checkpoint_path(*part)) for part in CHOICES[0][1]]
         raise SystemExit("Checkpoint nicht gefunden: " + ", ".join(missing) + "\n"
                          "Bitte vom Server herunterladen und in den Ordner models/ legen.")
     try:  # Windows: scharfe Schrift auf hochauflösenden Bildschirmen statt verschwommen hochskaliert
@@ -251,7 +303,9 @@ def main():
         root.state("zoomed")  # maximiert starten, das Kamerabild passt sich der Fenstergröße an
     except tk.TclError:
         root.geometry("1280x800")  # unter Linux gibt es "zoomed" nicht
-    demo = AgeDemo(root)
+    demo = AgeDemo(root, choices)
+    for i in range(min(len(choices), 9)):  # Taste 1 = erster Eintrag usw.
+        root.bind(str(i + 1), lambda event, i=i: demo.select(i))
     root.bind("<F11>", demo.toggle_fullscreen)
     root.bind("<Escape>", demo.close)
     root.bind("<space>", demo.restart_measurement)
