@@ -46,7 +46,11 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   gleichzeitig mit estimate_each. Tasten 1 bis 6 wechseln das große Ergebnis ohne neues Messen,
   zweite Karte "Alle Modelle" zeigt alle Schätzungen nebeneinander, dazu describe() und die
   Rechenzeit aller Modelle zusammen. Auf Vipusinys Mac mit Webcam getestet, läuft flüssig.
-  Kardelen testet noch auf ihrem Laptop (pro Schätzung jetzt 5 Netze statt 2). app.py hat
+  Auf Kardelens Laptop getestet (8.12.): läuft flüssig, 5 Einträge (ohne LDS, 4 Netze),
+  Rechenzeit für alle zusammen ca. 320 ms, also ca. 8 Schätzungen in der Messphase. Beispiel
+  Kardelen (21): Kombi 15, ResNet 16, EfficientNet 14, DEX 19, CORAL 21. Passt dazu, dass CORAL
+  auf Val bei 20-29 am besten ist, ist aber nur eine Person. Die Kombi lag 6 Jahre zu niedrig,
+  wahrscheinlich Licht und Webcam, auf der KI-CON auf gutes Licht von vorne achten. app.py hat
   keinen Modellwechsel (siehe Entscheidung demo.py vs. app.py unten).
 - [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Vorschlag Kardelen
   (25.11., mit Vipusiny klären): Vipusiny übernimmt das Spiel. Kardelen ist unsicher, ob das
