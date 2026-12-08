@@ -4,6 +4,8 @@ Beispiele (Testset nur für die Endzahlen, zum Vergleichen von Modellen --split 
   python src/evaluate.py --data-dir ~/data/utkface/UTKFace --mode dex --run-name webcam_wd
   python src/evaluate.py --data-dir ... --mode regression dex --run-name webcam_wd   (Kombination wie in der Demo)
   python src/evaluate.py --data-dir ... --mode regression --arch efficientnet_b0 --run-name webcam_wd --flip
+  python src/evaluate.py --data-dir ... --mode regression regression --arch resnet50 efficientnet_b0
+         --run-name webcam_wd   (Demo-Modell seit 29.11.: ResNet-50 + EfficientNet-B0)
 
 Schreibt pro Auswertung eine Zeile in results.csv und die Gruppenwerte in results_groups.csv
 (beide im Projektordner, gleiche Zeilen werden ersetzt).
@@ -87,6 +89,30 @@ def group_stats(diff, labels):
     return rows
 
 
+def age_adjusted(diff, ages, labels, min_n=10):
+    """Gruppenwerte altersbereinigt: erst pro Altersbereich (0-29, 30-59, 60+) rechnen, dann mit
+    dem Anteil des Bereichs an allen Bildern gewichten. So vergleicht man z. B. Ethnien, als
+    hätten alle dieselbe Altersverteilung (sonst wirkt eine Gruppe mit vielen Kindern genauer,
+    nur weil Kinder leichter zu schätzen sind). Hat eine Gruppe in einem Bereich weniger als
+    min_n Bilder, fällt sie weg, der Wert wäre zu unsicher."""
+    ranges = np.array([age_range_group(a) for a in ages])
+    labels = np.array(labels)
+    rows = []
+    for label in sorted(set(labels)):
+        counts = [((labels == label) & (ranges == r)).sum() for r in ["0-29", "30-59", "60+"]]
+        if min(counts) < min_n:
+            continue
+        values = {"MAE": 0.0, "Vorzeichen": 0.0, "Ab_10": 0.0}
+        for r in ["0-29", "30-59", "60+"]:
+            d = diff[(labels == label) & (ranges == r)]
+            share = (ranges == r).mean()  # Anteil des Bereichs an allen Bildern
+            values["MAE"] += share * float(np.abs(d).mean())
+            values["Vorzeichen"] += share * float(d.mean())
+            values["Ab_10"] += share * float((np.abs(d) >= 10).mean())
+        rows.append((label, int((labels == label).sum()), values))
+    return rows
+
+
 def cpu_ms_per_image(models, modes, data_dir, entries, flip, n_images=30):
     """Zeit für ein einzelnes Bild auf der CPU in Millisekunden (Batchgröße 1, nach Aufwärmen).
     Bei der Kombination laufen alle Modelle, beim Spiegeln jedes zweimal, wie später in der Demo."""
@@ -123,7 +149,8 @@ def main():
     parser.add_argument("--data-dir", required=True, help="Ordner mit den UTKFace-Bildern")
     parser.add_argument("--mode", choices=MODES, nargs="+", required=True,
                         help="ein Modus oder mehrere (dann Mittelwert, z. B. regression dex)")
-    parser.add_argument("--arch", choices=ARCHS, default="resnet50")
+    parser.add_argument("--arch", choices=ARCHS, nargs="+", default=["resnet50"],
+                        help="eine für alle Modelle oder eine pro Modus")
     parser.add_argument("--run-name", default="", help="wie beim Training, z. B. webcam_wd")
     parser.add_argument("--checkpoint", nargs="+",
                         help="statt --run-name: Pfade zu den Checkpoints, einer pro Modus")
@@ -132,6 +159,13 @@ def main():
     parser.add_argument("--batch-size", type=int, default=64)
     args = parser.parse_args()
 
+    if len(args.arch) == 1:
+        archs = args.arch * len(args.mode)  # eine Architektur gilt für alle Modelle
+    elif len(args.arch) == len(args.mode):
+        archs = args.arch
+    else:
+        parser.error("--arch: eine Architektur für alle oder genau eine pro Modus angeben")
+
     set_seed(SEED)
     device = get_device()
     if args.checkpoint:
@@ -139,15 +173,14 @@ def main():
             raise SystemExit("Bei --checkpoint genau einen Pfad pro Modus angeben.")
         checkpoints = [Path(c) for c in args.checkpoint]
     else:
-        checkpoints = [checkpoint_path(mode, args.arch, args.run_name) for mode in args.mode]
+        checkpoints = [checkpoint_path(mode, arch, args.run_name) for mode, arch in zip(args.mode, archs)]
     for checkpoint in checkpoints:
         if not checkpoint.is_file():
             raise SystemExit(f"Checkpoint nicht gefunden: {checkpoint}")
 
-    # Name für die Ergebnistabelle, z. B. "regression+dex_webcam_wd" oder "..._flip"
-    name = "+".join(c.stem.removesuffix("_best") for c in checkpoints) if args.checkpoint else (
-        "+".join(model_name(m, args.arch) for m in args.mode)
-        + (f"_{args.run_name}" if args.run_name else ""))
+    # Name für die Ergebnistabelle aus den Checkpoint-Namen, z. B. "regression_webcam_wd" oder
+    # "regression_webcam_wd+efficientnet_b0_regression_webcam_wd" (so erwartet es plot_groups.py)
+    name = "+".join(c.stem.removesuffix("_best") for c in checkpoints)
     if args.flip:
         name += "_flip"
     print(f"Gerät: {device}, Auswertung: {name}, Checkpoints: {[c.name for c in checkpoints]}, "
@@ -158,8 +191,8 @@ def main():
     part = splits[args.split]
 
     models = []
-    for mode, checkpoint in zip(args.mode, checkpoints):
-        model = build_model(mode, pretrained=False, arch=args.arch)  # Gewichte aus dem Checkpoint
+    for mode, arch, checkpoint in zip(args.mode, archs, checkpoints):
+        model = build_model(mode, pretrained=False, arch=arch)  # Gewichte aus dem Checkpoint
         model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
         models.append(model.to(device).eval())
 
@@ -187,6 +220,10 @@ def main():
         "Geschlecht": group_stats(diff, [GENDERS[e["gender"]] for e in part]),
         "Ethnie": group_stats(diff, [ETHNICITIES.get(e["ethnicity"], "unbekannt") for e in part]),
     }
+    # Geschlecht und Ethnie zusätzlich altersbereinigt, weil die Gruppen verschieden alt sind
+    groups["Geschlecht altersbereinigt"] = age_adjusted(diff, age, [GENDERS[e["gender"]] for e in part])
+    groups["Ethnie altersbereinigt"] = age_adjusted(
+        diff, age, [ETHNICITIES.get(e["ethnicity"], "unbekannt") for e in part])
     for kind, rows in groups.items():
         print(f"\nNach {kind}:\n  {'':>10}    MAE  Vorzeichen  ab 10 J.")
         for label, n, s in rows:
@@ -201,7 +238,8 @@ def main():
         ["Modell", "Architektur", "Modus", "Run", "Spiegeln", "Split", "N", "MAE",
          "Median_Fehler", "Fehler_Vorzeichen", "Anteil_ab_10", "Trefferquote_Spanne",
          "Breite_Spanne", "Parameter", "ms_pro_Bild_CPU"],
-        [{"Modell": name, "Architektur": args.arch, "Modus": "+".join(args.mode),
+        [{"Modell": name, "Architektur": archs[0] if len(set(archs)) == 1 else "+".join(archs),
+          "Modus": "+".join(args.mode),
           "Run": args.run_name, "Spiegeln": "ja" if args.flip else "nein", "Split": args.split,
           "N": len(part), "MAE": f"{mae:.3f}", "Median_Fehler": f"{np.median(errors):.3f}",
           "Fehler_Vorzeichen": f"{signed:.3f}", "Anteil_ab_10": f"{share_10:.3f}",

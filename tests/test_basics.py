@@ -17,7 +17,7 @@ from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa:
                    coral_loss, init_coral_bias, predict_age)
 from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
 from train import lds_weights  # noqa: E402
-from evaluate import group_stats  # noqa: E402
+from evaluate import age_adjusted, group_stats  # noqa: E402
 
 
 class TestParseName(unittest.TestCase):
@@ -220,6 +220,24 @@ class TestGroupStats(unittest.TestCase):
         self.assertAlmostEqual(stats["alt"][1]["MAE"], 8.0)
         self.assertAlmostEqual(stats["alt"][1]["Vorzeichen"], -8.0)
         self.assertAlmostEqual(stats["alt"][1]["Ab_10"], 0.5)
+
+    def test_altersbereinigt(self):
+        # A: 30 junge (Fehler 2), 10 mittel (4), 10 alte (8). B: nur 10 junge, dafür 30 alte, aber
+        # in jedem Bereich gleich genau wie A. Ohne Bereinigung wirkt B ungenauer, bereinigt gleich.
+        ages = np.array([20] * 30 + [40] * 10 + [70] * 10 + [20] * 10 + [40] * 10 + [70] * 30)
+        diff = np.array([2.0] * 30 + [4.0] * 10 + [8.0] * 10 + [2.0] * 10 + [4.0] * 10 + [8.0] * 30)
+        labels = ["A"] * 50 + ["B"] * 50
+        raw = {label: s["MAE"] for label, _, s in group_stats(diff, labels)}
+        adjusted = {label: s["MAE"] for label, _, s in age_adjusted(diff, ages, labels)}
+        self.assertLess(raw["A"], raw["B"])
+        self.assertAlmostEqual(adjusted["A"], adjusted["B"])
+
+    def test_altersbereinigt_zu_wenige_bilder(self):
+        # B hat nur 5 Bilder ab 60, das ist zu unsicher, B fällt weg
+        ages = np.array([20] * 20 + [40] * 20 + [70] * 20 + [20] * 20 + [40] * 20 + [70] * 5)
+        diff = np.ones(len(ages))
+        labels = ["A"] * 60 + ["B"] * 45
+        self.assertEqual([label for label, _, _ in age_adjusted(diff, ages, labels)], ["A"])
 
 
 if __name__ == "__main__":
