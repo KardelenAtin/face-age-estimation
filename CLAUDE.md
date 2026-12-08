@@ -39,8 +39,16 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
   (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
 - [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
-  25.11. auf main (PR #26). Stand siehe "Demo" unten. Seit 29.11.: src/predict.py bei
-  Kardelen, demo.py und app.py bei Vipusiny (siehe Aufteilung).
+  25.11. auf main (PR #26). Stand siehe "Demo" unten. src/predict.py bei Kardelen, app.py bei
+  Vipusiny, demo.py seit 8.12. wieder bei Kardelen (siehe Aufteilung).
+- [ ] Neues Aussehen von demo.py (Kardelen, 8.12., PR feature/demo-redesign, wartet auf Review
+  von Vipusiny): nach der Skizze https://claude.ai/artifact/HHm67gCdDooDt3vJDaz84E (privat,
+  Kardelen teilt sie). Kamera links mit dem Spiel darunter, rechts Ergebnis und
+  Modell-Übersicht: pro Modell ein Punkt auf einem Zahlenstrahl, gleiche Farben wie in
+  plot_groups.py, gestrichelte Linie beim echten Alter. Modell wechseln mit Tasten oder Klick.
+  Vipusinys Modellwechsel und die Messphase sind unverändert übernommen. Pixelmaße wachsen mit
+  der Bildschirmauflösung mit (auf Kardelens Laptop mit 150 % getestet). Mit Fake-Kamera und
+  echter Webcam getestet, läuft flüssig.
 - [x] Modellwechsel in demo.py (Vipusiny, selbst geschrieben, PR #39, 8.12.): lädt alle Einträge
   aus CHOICES mit Checkpoint (available_choices), eine Messphase (Measurement) pro Modell, alle
   gleichzeitig mit estimate_each. Tasten 1 bis 6 wechseln das große Ergebnis ohne neues Messen,
@@ -52,10 +60,14 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   auf Val bei 20-29 am besten ist, ist aber nur eine Person. Die Kombi lag 6 Jahre zu niedrig,
   wahrscheinlich Licht und Webcam, auf der KI-CON auf gutes Licht von vorne achten. app.py hat
   keinen Modellwechsel (siehe Entscheidung demo.py vs. app.py unten).
-- [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Vorschlag Kardelen
-  (25.11., mit Vipusiny klären): Vipusiny übernimmt das Spiel. Kardelen ist unsicher, ob das
-  Spiel gut ankommt, deshalb erst gemeinsam entscheiden, ob und wie wir es machen. Technik noch
-  offen. Ändert das Spiel demo.py oder src/predict.py (Kardelens Dateien), dann über einen PR.
+- [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Entschieden (8.12.):
+  wir machen es, in demo.py (Kardelen, im selben PR wie das neue Aussehen). Besucher tippen
+  ihren Tipp und das echte Alter ein, die Demo vergleicht mit dem gewählten Modell, vergibt den
+  Punkt und zählt den Spielstand für den ganzen Tag ("KI 12 : 9 Besucher") und welches Modell
+  am häufigsten am nächsten dran war. Jede Runde wird in spielstand.csv gespeichert (nur Zahlen,
+  keine Bilder, steht in der .gitignore) und beim Start wieder eingelesen. Vor der KI-CON die
+  Testrunden aus spielstand.csv löschen. Nach der KI-CON: Ergebnisse vom Stand evtl. fürs Paper
+  (wenige, nicht repräsentative Personen, Alter selbst angegeben).
 - [x] README (Kardelen), bei Änderungen aktuell halten
 - [x] CI (Vipusiny, 21.11., fertig 23.11., .github/workflows/ci.yml): GitHub Actions, läuft bei jedem Pull Request. Prüft, dass alle
   .py-Dateien ohne Fehler laden (python -m compileall), und kleine Tests ohne Daten mit
@@ -84,12 +96,21 @@ Termine:
 Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für Zeile):
 - Bisher: Kardelen webcam_face_demo.py und src/dataset.py, Vipusiny src/model.py und
   src/train.py.
-- Kardelen: src/predict.py (Modelle der Demo, Altersspanne, Messphase), README.
+- Kardelen: src/predict.py (Modelle der Demo, Altersspanne, Messphase), demo.py (seit 8.12.
+  wieder: Aussehen und Mitmach-Spiel, Vipusinys Modellwechsel muss sie mit erklären können),
+  src/plot_groups.py, README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
-  Seit 29.11. (Vorschlag Kardelen, noch bestätigen): demo.py und app.py, also Modellwechsel
-  und Mitmach-Spiel (falls wir es machen, siehe Checkliste). Kardelen hat beide gebaut und
-  erklärt sie Vipusiny bei Bedarf.
+  app.py (seit 29.11.). demo.py hatte sie vom 29.11. bis 8.12. (Modellwechsel, PR #39), seit
+  8.12. wieder bei Kardelen. Dafür gestaltet Vipusiny die Poster-Diagramme. Das Poster machen
+  wir zusammen (Entscheidung 8.12.). Vorschläge, was Vipusiny noch als Ausgleich übernimmt
+  (Kardelen, 8.12., noch absprechen): app.py löschen, falls wir das entscheiden, und den README
+  anpassen; Tests für das Spiel (wer gewinnt, spielstand.csv einlesen); KI-CON-Vorbereitung
+  (Checkliste Aufbau mit Monitor, Webcam, Licht, Adapter, Strom, Probeaufbau, Notfallplan mit
+  ihrem Mac und allen Checkpoints als zweitem Rechner); den Demo-PR gründlich prüfen, damit
+  beide die Demo erklären können. Einschätzung 8.12.: Kardelen hat bei Code und Demo mehr
+  gemacht, Vipusiny hat dafür im Paper den größeren Teil (Methode, Ergebnisse, Diskussion,
+  Fazit). Insgesamt ausgeglichen, wenn es beim Paper so bleibt.
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
   Poster: Methode, Ergebnisse, Fazit.
 - Experimente und Trainingsläufe teilen wir gleich auf, siehe "Aufteilung dafür" im
@@ -403,8 +424,9 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     ResNet + EfficientNet umstellen, falls wir das so entscheiden, und das Poster-Layout).
   - Schritt 9 (Vorschlag 2.12.): erste Auswertung nach Gruppen (erledigt 2.12.),
     src/plot_groups.py für die Poster-Diagramme, in src/predict.py jedes Modell einzeln schätzen.
-- Kardelen ändert train.py, model.py und evaluate.py nicht, seit 29.11. auch demo.py und app.py
-  nicht. Vipusiny ändert src/predict.py nicht. Braucht eine etwas in der Datei der anderen,
+- Kardelen ändert train.py, model.py, evaluate.py und app.py nicht. Vipusiny ändert src/predict.py
+  nicht. demo.py gehört Kardelen, Vipusiny darf sie aber auch ändern (Kardelen, 8.12.), wie
+  immer über einen Branch und PR. Braucht eine etwas in der Datei der anderen,
   steht es hier als Aufgabe für die andere. Ausgewertet wird alles mit evaluate.py, damit es
   vergleichbar ist. Nochmal prüfen, ob die Arbeit so noch gleich verteilt ist.
 Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
