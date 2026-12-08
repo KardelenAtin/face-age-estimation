@@ -41,12 +41,13 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
   25.11. auf main (PR #26). Stand siehe "Demo" unten. Seit 29.11.: src/predict.py bei
   Kardelen, demo.py und app.py bei Vipusiny (siehe Aufteilung).
-- [ ] Modellwechsel in der Demo (Vipusiny, seit 29.11.): Tasten 1, 2, 3 ... in demo.py bzw.
-  Auswahlfeld in app.py, dazu Anzeige von Modell, Genauigkeit (describe) und Rechenzeit.
-  Grundlage ist CHOICES in src/predict.py (Kardelen, PR feature/demo-resnet-effnet):
-  available_choices(), load_models(choices), estimate_age(face, models, parts, device),
-  describe(choice). Kardelen hatte eine Version schon gebaut und getestet (liegt bei ihr als
-  Patch), Vipusiny entscheidet, ob sie die als Vorlage nimmt oder selbst schreibt.
+- [x] Modellwechsel in demo.py (Vipusiny, selbst geschrieben, PR #39, 8.12.): lädt alle Einträge
+  aus CHOICES mit Checkpoint (available_choices), eine Messphase (Measurement) pro Modell, alle
+  gleichzeitig mit estimate_each. Tasten 1 bis 6 wechseln das große Ergebnis ohne neues Messen,
+  zweite Karte "Alle Modelle" zeigt alle Schätzungen nebeneinander, dazu describe() und die
+  Rechenzeit aller Modelle zusammen. Auf Vipusinys Mac mit Webcam getestet, läuft flüssig.
+  Kardelen testet noch auf ihrem Laptop (pro Schätzung jetzt 5 Netze statt 2). app.py hat
+  keinen Modellwechsel (siehe Entscheidung demo.py vs. app.py unten).
 - [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Vorschlag Kardelen
   (25.11., mit Vipusiny klären): Vipusiny übernimmt das Spiel. Kardelen ist unsicher, ob das
   Spiel gut ankommt, deshalb erst gemeinsam entscheiden, ob und wie wir es machen. Technik noch
@@ -59,7 +60,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
   Seit 25.11. auch Tests für die Messphase (Measurement, Zeit von Hand übergeben), CORAL und
-  alle Architekturen mit allen Lernmethoden (26 Tests seit PR #34, auch LDS und group_stats, lokal ca. 2 s).
+  alle Architekturen mit allen Lernmethoden (28 Tests seit PR #38, auch LDS, group_stats und age_adjusted, lokal ca. 2 s).
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
@@ -121,7 +122,7 @@ Demo (Stand 29.11.2026):
   (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
   gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
   Test auf Vipusinys Mac (27.11., noch mit Regression + DEX, vor PR #36): app.py lief gut.
-  demo.py startet und läuft ohne Fehlermeldung, ob es flüssig läuft, noch festhalten.
+  demo.py lief am 8.12. mit Modellwechsel und allen 6 Modellen flüssig (Webcam, MPS).
   Vorschlag Kardelen (29.11.): demo.py nehmen und app.py danach löschen, dann gibt es weniger
   Code zu erklären und nur eine Oberfläche, in die Modellwechsel und Spiel eingebaut werden.
 - Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
@@ -130,7 +131,8 @@ Demo (Stand 29.11.2026):
   (models/regression_webcam_wd_best.pt und models/efficientnet_b0_regression_webcam_wd_best.pt):
   Val-MAE 4,52, ca. 80 statt 110 ms pro Schätzung auf Kardelens Laptop. Vorher Regression + DEX
   (4,62, seit 22.11.), mit den ersten Läufen 4,78. Alle wählbaren Modelle stehen in CHOICES,
-  die Demos nutzen vorerst fest den ersten Eintrag (Wechseln: Vipusiny, siehe Checkliste).
+  der erste ist der Standard. demo.py kann seit 8.12. wechseln (Tasten 1 bis 6), app.py nimmt
+  fest den ersten Eintrag.
   Gleiche Vorverarbeitung wie im Training (make_transform in src/dataset.py), Messphase (siehe
   unten), Modell alle 0,3 s.
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
@@ -289,8 +291,9 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Arbeiten ins Paper. Wichtig fürs Paper: die UTKFace-Labels sind selbst Schätzungen.
    Kombination ohne Training (Kardelen, 27.11., Val): ResNet-50 Regression + EfficientNet-B0
    Regression 4,52 (Demo jetzt 4,62), Spanne trifft 70 %, ca. 70 statt 94 ms auf Kardelens
-   Laptop. Vorschlag für die KI-CON-Demo, mit Vipusiny klären. evaluate.py kann diese
-   Kombination noch nicht (--arch gilt für alle Modelle).
+   Laptop. Vorschlag für die KI-CON-Demo, mit Vipusiny klären. Mit evaluate.py
+   nachgerechnet (Vipusiny, 7.12., gleiche Zahlen): --mode regression regression --arch resnet50
+   efficientnet_b0 --run-name webcam_wd.
    Mit Spiegeln (Kardelen, 29.11., Laptop, Val, Hilfsskript; Vipusinys Werte für Regression +
    Spiegeln 4,62 und Regression + DEX + Spiegeln 4,58 kommen genauso heraus): ResNet +
    EfficientNet + Spiegeln 4,48 (ca. 140 ms), alle drei + Spiegeln 4,47 (ca. 234 ms), alle
@@ -334,13 +337,21 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
      einzeln schätzen lässt (für die Anzeige aller Schätzungen in der Demo).
      Stand 2.12.: beides fertig (PR feature/group-plots), estimate_each() in predict.py, mit
      einer Test-CSV aus den Val-Schätzungen geprüft.
-   Damit es zusammenpasst (für Vipusiny):
+   Stand 8.12.: evaluate.py (PR #38) und demo.py (PR #39) erledigt, offen sind nur noch die
+   Testzahlen (14.12.). evaluate.py rechnet --arch pro Modell und schreibt die Arten
+   "Geschlecht altersbereinigt" und "Ethnie altersbereinigt" (Funktion age_adjusted, Gruppen
+   mit weniger als 10 Bildern in einem Bereich fallen weg, z. B. Others). Auf Val nachgerechnet:
+   gleiche Zahlen wie oben, plot_groups.py erzeugt alle 8 Diagramme. Val-CSV am 8.12. an Kardelen
+   geschickt. In der CSV stehen auch ältere Läufe (LDS, Spiegeln, Regression + DEX), darum
+   plot_groups.py mit --models aufrufen. Kombis heißen jetzt immer nach den Checkpoints, z. B.
+   "regression_webcam_wd+dex_webcam_wd" statt "regression+dex_webcam_wd".
+   Damit es zusammenpasst (Absprache 2.12., erledigt):
    - plot_groups.py zeichnet altersbereinigte Balken, wenn results_groups.csv Zeilen mit der
      Art "Geschlecht altersbereinigt" bzw. "Ethnie altersbereinigt" hat (gleiche Spalten:
      Modell, Split, Art, Gruppe, N, MAE, Fehler_Vorzeichen, Anteil_ab_10).
    - Die Kombi heißt in plot_groups.py "regression_webcam_wd+efficientnet_b0_regression_webcam_wd"
-     (so wie evaluate.py sie mit --checkpoint benennt). evaluate.py braucht dafür eine
-     Architektur pro Modell, bisher gilt --arch für alle.
+     (so wie evaluate.py sie mit --checkpoint benennt). Dafür nimmt evaluate.py jetzt
+     eine Architektur pro Modell.
    - Die results_groups.csv auf dem Server ist veraltet (vor dem 27.11.: alte Modelle
      regression_best/dex_best, ohne Fehler_Vorzeichen), nicht fürs Poster nehmen.
    - Vipusiny schickt Kardelen die neue results_groups.csv (erst Val, ab 14.12. Test), sie
@@ -375,8 +386,9 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 6: Spiegeln beim Schätzen (ohne Training, in evaluate.py prüfen, erledigt 27.11.).
   - Schritt 8 (Vorschlag 27.11.): LDS-Gewichte in train.py und Lauf (erledigt 27.11.), evaluate.py mit Fehler
     mit Vorzeichen pro Altersgruppe (erledigt 27.11.). --extra-data entfällt (LAGENDA gestrichen).
-  - Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py, Testzahlen pro Modell und
-    Gruppe, in demo.py alle Schätzungen nebeneinander.
+  - Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py (erledigt 7.12., PR #38),
+    in demo.py alle Schätzungen nebeneinander (erledigt 8.12., PR #39), Testzahlen pro Modell
+    und Gruppe (14.12.).
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
     Vipusiny (siehe Checkliste).
@@ -404,8 +416,8 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    Schritt 8: LDS und Fehler mit Vorzeichen erledigt (Vipusiny, 27.11.), LAGENDA gestrichen
    (29.11.). Noch zu entscheiden: welches Modell die Demo auf der KI-CON nutzt (siehe Schritt 6
    und 8).
-   Schritt 9 (Vorschlag 2.12.): bis ca. 12.12. Altersbereinigung in evaluate.py und Anzeige
-   aller Schätzungen in demo.py (Vipusiny), Funktion in predict.py und plot_groups.py
+   Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py und Anzeige aller
+   Schätzungen in demo.py (Vipusiny, erledigt 8.12.), Funktion in predict.py und plot_groups.py
    (Kardelen, die Diagramme erst mit den Val-Zahlen testen, nach dem 14.12. mit Testzahlen).
 5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.

@@ -42,7 +42,7 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
   Cross-Entropy, Alter als Erwartungswert) und CORAL (ordinale Regression). Die Demo nimmt
   den Mittelwert aus ResNet-50 und EfficientNet-B0, beide mit Regression.
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
-  Geschlecht und Ethnie, dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
+  Geschlecht und Ethnie (auch altersbereinigt), dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
   oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“
 - **Später, falls Zeit bleibt:** Vision Transformer
@@ -117,11 +117,14 @@ python src/evaluate.py --data-dir PFAD --mode dex --split val    # zum Vergleich
 python src/evaluate.py --data-dir PFAD --mode dex                # Testset, nur für die Endzahlen
 # Wie in der Demo: Mittelwert aus Regression und DEX, optional mit gespiegeltem Bild (--flip)
 python src/evaluate.py --data-dir PFAD --mode regression dex --run-name webcam_wd --split val
+# Demo-Modell: ResNet-50 + EfficientNet-B0, eine Architektur pro Modus
+python src/evaluate.py --data-dir PFAD --mode regression regression --arch resnet50 efficientnet_b0 \
+    --run-name webcam_wd --split val
 
 # Webcam-Test (nur Gesichtserkennung, beenden mit q)
 python webcam_face_demo.py
 
-# Live-Demo als Fenster (Vollbild an/aus: F11, beenden: Esc)
+# Live-Demo als Fenster (Modell wechseln: 1 bis 6, neu messen: Leertaste, Vollbild: F11, beenden: Esc)
 python demo.py
 
 # Live-Demo im Browser (auf manchen Rechnern ruckelt das Kamerabild hier)
@@ -132,8 +135,10 @@ Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` (ResN
 `models/efficientnet_b0_regression_webcam_wd_best.pt` (EfficientNet-B0, mit `--arch
 efficientnet_b0`), beide trainiert mit `--mode regression --augment webcam --weight-decay 1e-4
 --lr-schedule cosine --run-name webcam_wd`. Die Liste der Modelle steht in `CHOICES` in
-`src/predict.py` (dort auch DEX, CORAL und Regression mit LDS). Die Demos nutzen vorerst den
-ersten Eintrag, ein Wechsel zwischen den Modellen in der Demo ist geplant.
+`src/predict.py` (dort auch DEX, CORAL und Regression mit LDS). In `demo.py` wechselt man mit
+den Tasten 1 bis 6 zwischen den Modellen, nach der Messung stehen die Schätzungen aller Modelle
+nebeneinander. Modelle ohne Checkpoint in `models/` fehlen in der Auswahl. `app.py` nutzt fest
+den ersten Eintrag.
 
 Die trainierten Checkpoints (ca. 90 MB für ResNet-50, 16 MB für EfficientNet-B0) liegen nicht
 im Repository.
