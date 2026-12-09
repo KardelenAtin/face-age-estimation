@@ -41,8 +41,8 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
   25.11. auf main (PR #26). Stand siehe "Demo" unten. src/predict.py bei Kardelen, app.py bei
   Vipusiny, demo.py seit 8.12. wieder bei Kardelen (siehe Aufteilung).
-- [ ] Neues Aussehen von demo.py (Kardelen, 8.12., PR feature/demo-redesign, wartet auf Review
-  von Vipusiny): nach der Skizze https://claude.ai/artifact/HHm67gCdDooDt3vJDaz84E (privat,
+- [x] Neues Aussehen von demo.py (Kardelen, 8.12., PR #40, von Vipusiny geprüft und gemergt):
+  nach der Skizze https://claude.ai/artifact/HHm67gCdDooDt3vJDaz84E (privat,
   Kardelen teilt sie). Kamera links mit dem Spiel darunter, rechts Ergebnis und
   Modell-Übersicht: pro Modell ein Punkt auf einem Zahlenstrahl, gleiche Farben wie in
   plot_groups.py, gestrichelte Linie beim echten Alter. Modell wechseln mit Tasten oder Klick.
@@ -60,8 +60,8 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   auf Val bei 20-29 am besten ist, ist aber nur eine Person. Die Kombi lag 6 Jahre zu niedrig,
   wahrscheinlich Licht und Webcam, auf der KI-CON auf gutes Licht von vorne achten. app.py hat
   keinen Modellwechsel (siehe Entscheidung demo.py vs. app.py unten).
-- [ ] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Entschieden (8.12.):
-  wir machen es, in demo.py (Kardelen, im selben PR wie das neue Aussehen). Besucher tippen
+- [x] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Entschieden (8.12.):
+  wir machen es, in demo.py (Kardelen, PR #40, seit 8.12. auf main). Besucher tippen
   ihren Tipp und das echte Alter ein, die Demo vergleicht mit dem gewählten Modell, vergibt den
   Punkt und zählt den Spielstand für den ganzen Tag ("KI 12 : 9 Besucher") und welches Modell
   am häufigsten am nächsten dran war. Jede Runde wird in spielstand.csv gespeichert (nur Zahlen,
@@ -81,6 +81,21 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
 - [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
+  Poster-Ideen (Kardelen, 9.12., aus Fotos von 4 Postern des letzten Semesters im ZDD, die
+  Fotos liegen bei Kardelen im OneDrive, nicht im Repo): alle im Querformat (die Rahmen an der
+  Wand sind quer), meist 3 Spalten mit Karten, oben ein farbiger Balken mit Titel, Namen, Kurs,
+  HSD- und ZDD-Logo und QR-Code, unten die Referenzen. Vorschlag zum Übernehmen: Pipeline als
+  Bildstreifen mit Pfeilen (Webcam -> Gesicht -> Ausschnitt -> Modell -> Alter + Spanne),
+  Screenshot der Demo mit kurzen Erklärungen daneben (Messphase, Spanne, Modelle auf dem
+  Zahlenstrahl, Spielstand), nummerierte Schritte (01, 02, 03), Demo-Modell im Diagramm
+  hervorgehoben und die anderen blasser, Abbildungen nummeriert. Vermeiden: viel Fließtext,
+  kleine Schrift, Screenshots mit dunklem Hintergrund (z. B. TensorBoard, gedruckt kaum
+  lesbar). Für Bilder von Gesichtern unsere eigenen nehmen.
+  Vorschlag Kardelen (9.12., mit Vipusiny absprechen): Querformat, HSD- und ZDD-Logo, QR-Code
+  zum Repo. Dafür wird das Repo öffentlich. Vorher gemeinsam prüfen: dann sind auch CLAUDE.md
+  (mit allen Notizen, z. B. zur Aufteilung) und die ganze Git-Historie mit unseren
+  Uni-Mailadressen öffentlich. Geprüft am 9.12.: keine Passwörter, Tokens, Daten oder
+  Checkpoints im Repo. Die URL bleibt gleich, den QR-Code kann man also schon vorher machen.
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
 
 Termine:
@@ -415,8 +430,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     in demo.py alle Schätzungen nebeneinander (erledigt 8.12., PR #39), Testzahlen pro Modell
     und Gruppe (14.12.).
 - Kardelen:
-  - Demo: Messphase erledigt (25.11., PR #26). Mitmach-Spiel laut Vorschlag vom 25.11. bei
-    Vipusiny (siehe Checkliste).
+  - Demo: Messphase erledigt (25.11., PR #26). Neues Aussehen und Mitmach-Spiel erledigt
+    (8.12., PR #40).
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
   - Schritt 8: Recherche und src/prepare_lagenda.py (27.11.), LAGENDA dann gestrichen (29.11.).
@@ -438,7 +453,7 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    Einstellung aus Schritt 3). Seeds nur, wenn am Ende Zeit bleibt. Gleicher Workspace und
    gleiche GPU: Läufe nicht gleichzeitig starten, absprechen.
 4. bis ca. 12.12.: Vipusiny erweitert evaluate.py. Messphase erledigt (Kardelen, 25.11., PR #26).
-   Mitmach-Spiel: laut Vorschlag vom 25.11. Vipusiny, falls wir es machen.
+   Mitmach-Spiel: erledigt (Kardelen, 8.12., PR #40).
    Schritt 8: LDS und Fehler mit Vorzeichen erledigt (Vipusiny, 27.11.), LAGENDA gestrichen
    (29.11.). Noch zu entscheiden: welches Modell die Demo auf der KI-CON nutzt (siehe Schritt 6
    und 8).

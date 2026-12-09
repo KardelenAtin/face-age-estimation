@@ -44,7 +44,8 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie (auch altersbereinigt), dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
 - **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
-  oder im Browser (Streamlit). Geplant: Mitmach-Spiel „Schlag die KI“
+  oder im Browser (Streamlit). Im Fenster zusätzlich alle Modelle im Vergleich und das
+  Mitmach-Spiel „Du gegen die KI“ mit Spielstand für den ganzen Tag
 - **Später, falls Zeit bleibt:** Vision Transformer
 
 ## Voraussetzungen
@@ -136,9 +137,15 @@ Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` (ResN
 efficientnet_b0`), beide trainiert mit `--mode regression --augment webcam --weight-decay 1e-4
 --lr-schedule cosine --run-name webcam_wd`. Die Liste der Modelle steht in `CHOICES` in
 `src/predict.py` (dort auch DEX, CORAL und Regression mit LDS). In `demo.py` wechselt man mit
-den Tasten 1 bis 6 zwischen den Modellen, nach der Messung stehen die Schätzungen aller Modelle
-nebeneinander. Modelle ohne Checkpoint in `models/` fehlen in der Auswahl. `app.py` nutzt fest
-den ersten Eintrag.
+den Tasten 1 bis 6 oder per Klick zwischen den Modellen, nach der Messung stehen die Schätzungen
+aller Modelle als Punkte auf einem Zahlenstrahl nebeneinander. Modelle ohne Checkpoint in
+`models/` fehlen in der Auswahl. `app.py` nutzt fest den ersten Eintrag.
+
+Mitmach-Spiel in `demo.py`: Besucher tippen ihren Tipp und das echte Alter ein, die Demo
+vergleicht beides mit der Schätzung des gewählten Modells und zählt den Spielstand. Jede Runde
+wird in `spielstand.csv` gespeichert (nur Zahlen, keine Bilder, nicht im Repository) und beim
+Start wieder eingelesen, so übersteht der Spielstand einen Neustart. Für einen neuen Tag die
+Datei einfach löschen.
 
 Die trainierten Checkpoints (ca. 90 MB für ResNet-50, 16 MB für EfficientNet-B0) liegen nicht
 im Repository.
