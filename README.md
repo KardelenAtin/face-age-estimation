@@ -271,9 +271,10 @@ Was aus fremden Quellen übernommen wurde, kennzeichnen wir im Code und im Mini-
 ## Hinweis zur Nutzung von KI-Werkzeugen
 
 Wir haben Claude (Anthropic) und Claude Code als Hilfsmittel genutzt: für Texte (README,
-Projektnotizen), bei Recherche und Auswertungsideen und beim Schreiben und Testen von Code.
-Die Entscheidungen über Experimente, Einstellungen und die Deutung der Ergebnisse haben wir
-selbst getroffen, den Code selbst ausgeführt und geprüft.
+Projektnotizen), bei Recherche und Auswertungsideen sowie beim Schreiben, Prüfen und
+Korrigieren von Code. Welche Experimente wir machen, mit welchen Einstellungen, und wie wir
+die Ergebnisse deuten, haben wir selbst entschieden. Den Code haben wir selbst ausgeführt,
+getestet und gehen ihn Zeile für Zeile durch, damit wir ihn erklären können.
 
 ## Lizenz
 
