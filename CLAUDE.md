@@ -39,8 +39,8 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
   (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
 - [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
-  25.11. auf main (PR #26). Stand siehe "Demo" unten. src/predict.py bei Kardelen, app.py bei
-  Vipusiny, demo.py seit 8.12. wieder bei Kardelen (siehe Aufteilung).
+  25.11. auf main (PR #26). Stand siehe "Demo" unten. src/predict.py und demo.py (seit 8.12.
+  wieder) bei Kardelen (siehe Aufteilung). app.py gelöscht am 11.12., siehe "Demo" unten.
 - [x] Neues Aussehen von demo.py (Kardelen, 8.12., PR #40, von Vipusiny geprüft und gemergt):
   nach der Skizze https://claude.ai/artifact/HHm67gCdDooDt3vJDaz84E (privat,
   Kardelen teilt sie). Kamera links mit dem Spiel darunter, rechts Ergebnis und
@@ -58,8 +58,7 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   Rechenzeit für alle zusammen ca. 320 ms, also ca. 8 Schätzungen in der Messphase. Beispiel
   Kardelen (21): Kombi 15, ResNet 16, EfficientNet 14, DEX 19, CORAL 21. Passt dazu, dass CORAL
   auf Val bei 20-29 am besten ist, ist aber nur eine Person. Die Kombi lag 6 Jahre zu niedrig,
-  wahrscheinlich Licht und Webcam, auf der KI-CON auf gutes Licht von vorne achten. app.py hat
-  keinen Modellwechsel (siehe Entscheidung demo.py vs. app.py unten).
+  wahrscheinlich Licht und Webcam, auf der KI-CON auf gutes Licht von vorne achten.
 - [x] Mitmach-Spiel (Besucher schätzen das Alter, dann Vergleich mit der KI). Entschieden (8.12.):
   wir machen es, in demo.py (Kardelen, PR #40, seit 8.12. auf main). Besucher tippen
   ihren Tipp und das echte Alter ein, die Demo vergleicht mit dem gewählten Modell, vergibt den
@@ -92,9 +91,9 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   kleine Schrift, Screenshots mit dunklem Hintergrund (z. B. TensorBoard, gedruckt kaum
   lesbar). Für Bilder von Gesichtern unsere eigenen nehmen.
   Vorschlag Kardelen (9.12., mit Vipusiny absprechen): Querformat, HSD- und ZDD-Logo, QR-Code
-  zum Repo. Dafür wird das Repo öffentlich. Vorher gemeinsam prüfen: dann sind auch CLAUDE.md
+  zum Repo. Das Repo ist öffentlich (Stand 11.12.), damit auch CLAUDE.md
   (mit allen Notizen, z. B. zur Aufteilung) und die ganze Git-Historie mit unseren
-  Uni-Mailadressen öffentlich. Geprüft am 9.12.: keine Passwörter, Tokens, Daten oder
+  Mailadressen. Geprüft am 9.12.: keine Passwörter, Tokens, Daten oder
   Checkpoints im Repo. Die URL bleibt gleich, den QR-Code kann man also schon vorher machen.
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
 
@@ -116,11 +115,11 @@ Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für 
   src/plot_groups.py, README.
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
-  app.py (seit 29.11.). demo.py hatte sie vom 29.11. bis 8.12. (Modellwechsel, PR #39), seit
+  app.py (29.11. bis 11.12., dann gelöscht). demo.py hatte sie vom 29.11. bis 8.12. (Modellwechsel, PR #39), seit
   8.12. wieder bei Kardelen. Dafür gestaltet Vipusiny die Poster-Diagramme.
   Vorschlag Kardelen (11.12., mit Vipusiny absprechen): Vipusiny macht das Poster (Layout und
   Diagramme), Kardelen liefert ihre Texte (Problem, Daten, Demo) und den Screenshot der Demo.
-  Änderungen ab jetzt macht Vipusiny: app.py löschen, falls wir das entscheiden, und den
+  Änderungen ab jetzt macht Vipusiny: app.py löschen (erledigt 11.12.), den
   README anpassen, Änderungen an plot_groups.py. Tests für das Spiel und eine Checkliste für
   die KI-CON brauchen wir nicht (Kardelen, 11.12.). Einschätzung 8.12.: Kardelen hat bei Code und Demo mehr
   gemacht, Vipusiny hat dafür im Paper den größeren Teil (Methode, Ergebnisse, Diskussion,
@@ -156,22 +155,19 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
-Demo (Stand 29.11.2026):
-- Zwei Oberflächen: demo.py (Tkinter-Fenster, läuft auf Kardelens Laptop flüssig) und app.py
-  (Streamlit im Browser, ruckelt dort). Welche wir auf der KI-CON zeigen, entscheiden wir
-  gemeinsam, nachdem Vipusiny beide auf dem Mac getestet hat. Bis dahin bleiben beide.
-  Test auf Vipusinys Mac (27.11., noch mit Regression + DEX, vor PR #36): app.py lief gut.
-  demo.py lief am 8.12. mit Modellwechsel und allen 6 Modellen flüssig (Webcam, MPS).
-  Vorschlag Kardelen (29.11.): demo.py nehmen und app.py danach löschen, dann gibt es weniger
-  Code zu erklären und nur eine Oberfläche, in die Modellwechsel und Spiel eingebaut werden.
-- Beide nutzen src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
+Demo (Stand 11.12.2026):
+- Nur noch eine Oberfläche: demo.py (Tkinter-Fenster). Entschieden 11.12. (Vipusiny, Vorschlag
+  Kardelen 29.11.): app.py (Streamlit im Browser) gelöscht, zusammen mit .streamlit/ und
+  streamlit in requirements.txt. Grund: app.py hatte weder Modellwechsel noch Spiel und
+  ruckelte auf Kardelens Laptop, so gibt es weniger Code zu erklären. Bleibt in der Git-Historie.
+  demo.py lief am 8.12. mit Modellwechsel und allen 6 Modellen flüssig (Vipusinys Mac, MPS).
+- demo.py nutzt src/predict.py: Modelle laden, estimate_age, age_range und alle Einstellungen
   (CHOICES, Zuschnitt, Messphase). Seit 29.11. (PR #36) nimmt die Demo den Mittelwert aus
   ResNet-50 und EfficientNet-B0, beide Regression, Checkpoints aus Schritt 3 und 4
   (models/regression_webcam_wd_best.pt und models/efficientnet_b0_regression_webcam_wd_best.pt):
   Val-MAE 4,52, ca. 80 statt 110 ms pro Schätzung auf Kardelens Laptop. Vorher Regression + DEX
   (4,62, seit 22.11.), mit den ersten Läufen 4,78. Alle wählbaren Modelle stehen in CHOICES,
-  der erste ist der Standard. demo.py kann seit 8.12. wechseln (Tasten 1 bis 6), app.py nimmt
-  fest den ersten Eintrag.
+  der erste ist der Standard. demo.py kann seit 8.12. wechseln (Tasten 1 bis 6).
   Gleiche Vorverarbeitung wie im Training (make_transform in src/dataset.py), Messphase (siehe
   unten), Modell alle 0,3 s.
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
@@ -192,9 +188,9 @@ Demo (Stand 29.11.2026):
   vorher sprang das Alter ständig (Median der letzten 7 Schätzungen). Jetzt wird 5 s gemessen
   ("Wird gemessen ..." mit Balken), danach steht der Median aller Schätzungen als festes Alter,
   bis das Gesicht länger als 1 s weg ist. Leertaste: neu messen. MEASURE_SECONDS,
-  FACE_LOST_SECONDS und die Klasse Measurement in src/predict.py, damit demo.py und app.py
-  gleich rechnen. demo.py mit Webcam getestet. PR #26 wurde ohne Review gemergt: Vipusiny
-  schaut ihn nachträglich durch und testet dabei app.py auf dem Mac.
+  FACE_LOST_SECONDS und die Klasse Measurement in src/predict.py, damals für demo.py und app.py
+  gemeinsam. demo.py mit Webcam getestet. PR #26 wurde ohne Review gemergt: Vipusiny
+  schaut ihn nachträglich durch.
 - Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
   OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
@@ -438,7 +434,7 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     Mitmach-Spiel (PR #40).
   - Schritt 9 (Vorschlag 2.12.): erste Auswertung nach Gruppen (erledigt 2.12.),
     src/plot_groups.py für die Poster-Diagramme, in src/predict.py jedes Modell einzeln schätzen.
-- Kardelen ändert train.py, model.py, evaluate.py und app.py nicht. Vipusiny ändert src/predict.py
+- Kardelen ändert train.py, model.py und evaluate.py nicht. Vipusiny ändert src/predict.py
   nicht. demo.py gehört Kardelen, Vipusiny darf sie aber auch ändern (Kardelen, 8.12.), wie
   immer über einen Branch und PR. Braucht eine etwas in der Datei der anderen,
   steht es hier als Aufgabe für die andere. Ausgewertet wird alles mit evaluate.py, damit es

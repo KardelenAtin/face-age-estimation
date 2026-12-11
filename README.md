@@ -43,9 +43,8 @@ Webcam  ->  Gesichtserkennung  ->  Zuschnitt  ->  Modell  ->  Alter + Altersspan
   den Mittelwert aus ResNet-50 und EfficientNet-B0, beide mit Regression.
 - **Auswertung:** mittlerer absoluter Fehler (MAE), aufgeschlüsselt nach Altersgruppe,
   Geschlecht und Ethnie (auch altersbereinigt), dazu Altersspanne mit Trefferquote, Parameterzahl und Rechenzeit
-- **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter)
-  oder im Browser (Streamlit). Im Fenster zusätzlich alle Modelle im Vergleich und das
-  Mitmach-Spiel „Du gegen die KI“ mit Spielstand für den ganzen Tag
+- **Demo:** Webcam-Live-Ansicht mit Alter und Altersspanne, als eigenes Fenster (Tkinter),
+  dazu alle Modelle im Vergleich und das Mitmach-Spiel „Du gegen die KI“ mit Spielstand für den ganzen Tag
 - **Später, falls Zeit bleibt:** Vision Transformer
 
 ## Voraussetzungen
@@ -127,19 +126,16 @@ python webcam_face_demo.py
 
 # Live-Demo als Fenster (Modell wechseln: 1 bis 6, neu messen: Leertaste, Vollbild: F11, beenden: Esc)
 python demo.py
-
-# Live-Demo im Browser (auf manchen Rechnern ruckelt das Kamerabild hier)
-python -m streamlit run app.py
 ```
 
-Beide Demos brauchen die Checkpoints `models/regression_webcam_wd_best.pt` (ResNet-50) und
+Die Demo braucht die Checkpoints `models/regression_webcam_wd_best.pt` (ResNet-50) und
 `models/efficientnet_b0_regression_webcam_wd_best.pt` (EfficientNet-B0, mit `--arch
 efficientnet_b0`), beide trainiert mit `--mode regression --augment webcam --weight-decay 1e-4
 --lr-schedule cosine --run-name webcam_wd`. Die Liste der Modelle steht in `CHOICES` in
 `src/predict.py` (dort auch DEX, CORAL und Regression mit LDS). In `demo.py` wechselt man mit
 den Tasten 1 bis 6 oder per Klick zwischen den Modellen, nach der Messung stehen die Schätzungen
 aller Modelle als Punkte auf einem Zahlenstrahl nebeneinander. Modelle ohne Checkpoint in
-`models/` fehlen in der Auswahl. `app.py` nutzt fest den ersten Eintrag.
+`models/` fehlen in der Auswahl.
 
 Mitmach-Spiel in `demo.py`: Besucher tippen ihren Tipp und das echte Alter ein, die Demo
 vergleicht beides mit der Schätzung des gewählten Modells und zählt den Spielstand. Jede Runde
@@ -163,8 +159,6 @@ face-age-estimation/
 ├── tests/                # kleine Tests ohne Daten (unittest), laufen in der CI
 ├── .github/workflows/    # CI: prüft bei jedem Pull Request Code und Tests
 ├── demo.py               # Live-Demo als Fenster (Tkinter)
-├── app.py                # Live-Demo im Browser (Streamlit)
-├── .streamlit/           # Aussehen der Browser-Demo, nur auf localhost erreichbar
 ├── webcam_face_demo.py   # Webcam-Test mit Gesichtserkennung (OpenCV-Fenster)
 ├── models/               # Checkpoints und Gesichtsdetektor (nicht im Repository)
 ├── requirements.txt
@@ -186,8 +180,7 @@ Einfluss von Licht und Bildqualität.
 ## Datenschutz
 
 In der Live-Demo werden Webcam-Bilder nur im Arbeitsspeicher verarbeitet und nicht
-gespeichert. Die Fenster-Demo läuft ganz ohne Netzwerk, die Browser-Demo ist nur auf dem
-eigenen Rechner erreichbar (`localhost`). Das Kamerabild geht also nicht ins Netzwerk.
+gespeichert. Die Demo läuft ganz ohne Netzwerk, das Kamerabild geht also nicht ins Netzwerk.
 Das Internet wird nur einmalig für den Download des Gesichtsdetektors gebraucht.
 
 ## Quellen

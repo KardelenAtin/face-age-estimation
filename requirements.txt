@@ -8,4 +8,3 @@ onnxruntime
 pandas
 matplotlib
 scikit-learn
-streamlit==1.66.1
