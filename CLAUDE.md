@@ -372,8 +372,8 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
      einzeln schätzen lässt (für die Anzeige aller Schätzungen in der Demo).
      Stand 2.12.: beides fertig (PR feature/group-plots), estimate_each() in predict.py, mit
      einer Test-CSV aus den Val-Schätzungen geprüft.
-   Stand 8.12.: evaluate.py (PR #38) und demo.py (PR #39) erledigt, offen sind nur noch die
-   Testzahlen (14.12.). evaluate.py rechnet --arch pro Modell und schreibt die Arten
+   Stand 11.12.: evaluate.py (PR #38), demo.py (PR #39) und die Testzahlen erledigt (siehe
+   Zeitplan, Punkt 5). evaluate.py rechnet --arch pro Modell und schreibt die Arten
    "Geschlecht altersbereinigt" und "Ethnie altersbereinigt" (Funktion age_adjusted, Gruppen
    mit weniger als 10 Bildern in einem Bereich fallen weg, z. B. Others). Auf Val nachgerechnet:
    gleiche Zahlen wie oben, plot_groups.py erzeugt alle 8 Diagramme. Val-CSV am 8.12. an Kardelen
@@ -423,7 +423,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
     mit Vorzeichen pro Altersgruppe (erledigt 27.11.). --extra-data entfällt (LAGENDA gestrichen).
   - Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py (erledigt 7.12., PR #38),
     in demo.py alle Schätzungen nebeneinander (erledigt 8.12., PR #39), Testzahlen pro Modell
-    und Gruppe (14.12.).
+    und Gruppe (erledigt 11.12.).
+  - README-Aufgaben von Kardelen (11.12.) und Entscheidungs-Log docs/decisions.md (11.12.).
 - Kardelen:
   - Demo: Messphase erledigt (25.11., PR #26). Neues Aussehen und Mitmach-Spiel erledigt
     (8.12., PR #40).
@@ -455,7 +456,15 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    Schritt 9 (Vorschlag 2.12.): Altersbereinigung in evaluate.py und Anzeige aller
    Schätzungen in demo.py (Vipusiny, erledigt 8.12.), Funktion in predict.py und plot_groups.py
    (Kardelen, die Diagramme erst mit den Val-Zahlen testen, nach dem 14.12. mit Testzahlen).
-5. ca. 14.12.: Vipusiny erzeugt die Testzahlen einmal für alle Modelle.
+5. [x] 11.12. (statt 14.12.): Vipusiny hat die Testzahlen einmal für alle 6 Modelle erzeugt
+   (Mac, CPU-Zeit auf dem M3 Pro). MAE Test: Kombi ResNet + EfficientNet 4,43, EfficientNet
+   4,63, ResNet Regression 4,64, LDS 4,77, DEX 4,80, CORAL 5,10. Tabellen und Kernsätze im
+   README unter Ergebnisse, die Test-results_groups.csv bekommt Kardelen für plot_groups.py.
+   Anders als auf Val: Ethnie altersbereinigt (Kombi) Asian 3,85, White 4,32, Indian 4,68,
+   Black 5,40 (auf Val White/Indian/Black fast gleich), also nicht stabil, vorsichtig
+   formulieren. Geschlecht altersbereinigt fast gleich (Frauen 4,52, Männer 4,44).
+   ms pro Bild auf der Mac-CPU: ResNet 21, EfficientNet 117 (langsamer als ResNet, auf
+   Kardelens Laptop dagegen doppelt so schnell), Kombi 140.
 6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
