@@ -117,13 +117,12 @@ Aufteilung (wir machen beide gleich viel, jede erklärt ihre Dateien Zeile für 
   Paper: Einleitung, Daten und Vorverarbeitung, Demo. Poster: Problem, Daten, Demo.
 - Vipusiny: Training auf dem Server, src/evaluate.py (bleibt bei Vipusiny, Stand 19.11.).
   app.py (seit 29.11.). demo.py hatte sie vom 29.11. bis 8.12. (Modellwechsel, PR #39), seit
-  8.12. wieder bei Kardelen. Dafür gestaltet Vipusiny die Poster-Diagramme. Das Poster machen
-  wir zusammen (Entscheidung 8.12.). Vorschläge, was Vipusiny noch als Ausgleich übernimmt
-  (Kardelen, 8.12., noch absprechen): app.py löschen, falls wir das entscheiden, und den README
-  anpassen; Tests für das Spiel (wer gewinnt, spielstand.csv einlesen); KI-CON-Vorbereitung
-  (Checkliste Aufbau mit Monitor, Webcam, Licht, Adapter, Strom, Probeaufbau, Notfallplan mit
-  ihrem Mac und allen Checkpoints als zweitem Rechner); den Demo-PR gründlich prüfen, damit
-  beide die Demo erklären können. Einschätzung 8.12.: Kardelen hat bei Code und Demo mehr
+  8.12. wieder bei Kardelen. Dafür gestaltet Vipusiny die Poster-Diagramme.
+  Vorschlag Kardelen (11.12., mit Vipusiny absprechen): Vipusiny macht das Poster (Layout und
+  Diagramme), Kardelen liefert ihre Texte (Problem, Daten, Demo) und den Screenshot der Demo.
+  Änderungen ab jetzt macht Vipusiny: app.py löschen, falls wir das entscheiden, und den
+  README anpassen, Änderungen an plot_groups.py. Tests für das Spiel und eine Checkliste für
+  die KI-CON brauchen wir nicht (Kardelen, 11.12.). Einschätzung 8.12.: Kardelen hat bei Code und Demo mehr
   gemacht, Vipusiny hat dafür im Paper den größeren Teil (Methode, Ergebnisse, Diskussion,
   Fazit). Insgesamt ausgeglichen, wenn es beim Paper so bleibt.
   Paper: Methode (ResNet-50, Regression vs. DEX), Ergebnisse, Diskussion und Fazit.
@@ -403,9 +402,9 @@ Seeds, außer am Ende bleibt Zeit. Ohne Seeds auf Poster und im Paper vorsichtig
    Altersgruppe die Farbe des besten Modells), Demo-Kombi kräftig und die anderen blasser,
    kurze Botschaften direkt im Diagramm (z. B. "Alle Modelle schätzen Ältere zu jung"),
    Fläche über/unter der Nulllinie getönt, Farben und Schrift wie im Poster. Am besten mit den
-   Endzahlen vom 14.12. Grundlage ist src/plot_groups.py (Kardelen): Änderungen per PR an
-   Kardelen oder die Datei geht ganz an Vipusiny, das entscheiden wir. Als Ausgleich übernimmt
-   Kardelen das Poster-Layout und die Texte (Problem, Daten, Demo).
+   Endzahlen vom 14.12. Grundlage ist src/plot_groups.py (Kardelen). Vorschlag 11.12.:
+   Vipusiny ändert plot_groups.py selbst und macht auch das Poster-Layout, Kardelen die Texte
+   (Problem, Daten, Demo), siehe Aufteilung.
 Aufteilung dafür (Vorschlag 19.11., von Kardelen bestätigt am 20.11., geändert am 20.11.:
 jede ändert nur ihre eigenen Dateien, train.py, model.py und evaluate.py bleiben bei Vipusiny).
 Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server und erklärt sie.
@@ -435,8 +434,8 @@ Ziel: beide gleich viel, jede trainiert ihre eigenen Experimente auf dem Server 
   - Schritt 3: erledigt (22.11.), Ergebnis siehe oben.
   - Schritt 4: trainiert (25.11.), Ergebnis siehe oben.
   - Schritt 8: Recherche und src/prepare_lagenda.py (27.11.), LAGENDA dann gestrichen (29.11.).
-    Als Ausgleich noch besprechen, was Kardelen statt LAGENDA übernimmt (Vorschlag: Demo auf
-    ResNet + EfficientNet umstellen, falls wir das so entscheiden, und das Poster-Layout).
+    Statt LAGENDA: Demo auf ResNet + EfficientNet umgestellt (PR #36), neues Aussehen und
+    Mitmach-Spiel (PR #40).
   - Schritt 9 (Vorschlag 2.12.): erste Auswertung nach Gruppen (erledigt 2.12.),
     src/plot_groups.py für die Poster-Diagramme, in src/predict.py jedes Modell einzeln schätzen.
 - Kardelen ändert train.py, model.py, evaluate.py und app.py nicht. Vipusiny ändert src/predict.py
@@ -497,7 +496,7 @@ Arbeitsablauf:
 ## Regeln für den Code
 - Einfach und lesbar halten, keine unnötigen Abstraktionen oder Frameworks.
   Wir müssen es in der Prüfung erklären können.
-- Kommentare und Docstrings: kurz, natürlich, auf Deutsch, so wie Studierende schreiben.
+- Kommentare und Docstrings: kurz, natürlich, auf Deutsch.
   Nur kommentieren, was nicht offensichtlich ist (z. B. warum BGR -> RGB).
   Keine langen Docstrings, keine Emojis, keine Marketing-Sprache, keine ASCII-Banner.
 - Wo ein Konzept aus der Vorlesung passt (Softmax, Cross-Entropy, Dropout, BatchNorm,
@@ -513,10 +512,7 @@ Arbeitsablauf:
 - Ausnahme Doku: Änderungen nur an CLAUDE.md oder README.md direkt auf main committen
   und pushen, ohne Branch und ohne Pull Request (Bestätigung wie unten trotzdem nötig).
 - Keine Commits oder Pushes ohne meine Bestätigung. Vorher git status und git diff zeigen.
-- Commit-Messages und PR-Texte kurz und auf Englisch, standardmäßig ohne
-  "Co-Authored-By" und ohne Hinweis auf Claude oder Claude Code.
-  Nur wenn wir (Kardelen, Vipusiny oder andere im Team) ausdrücklich sagen, dass Claude
-  genannt werden soll, wird Claude als Mitautor im Commit erwähnt.
+- Commit-Messages und PR-Texte kurz und auf Englisch.
 - Nie committen: Daten, Modelle (*.pt, *.onnx, *.tflite), Tokens, SSH-Schlüssel, .env.
 
 ## Tabu
