@@ -25,6 +25,6 @@ jobs:
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
       - name: Alle .py-Dateien laden ohne Syntaxfehler
-        run: python -m compileall -q src tests app.py demo.py webcam_face_demo.py
+        run: python -m compileall -q src tests demo.py webcam_face_demo.py
       - name: Tests
         run: python -m unittest discover -s tests -v
