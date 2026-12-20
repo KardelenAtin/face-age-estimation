@@ -249,8 +249,8 @@ class AgeDemo:
         f = self.font
         footer = tk.Frame(self.root, bg=BG)
         footer.pack(side="bottom", fill="x", padx=40, pady=(0, 16))
-        keys = (("1–5", "Modell wechseln"), ("Leertaste", "neu messen"), ("F11", "Vollbild"),
-                ("Esc", "beenden"))
+        keys = ((f"1–{len(self.choices)}", "Modell wechseln"), ("Leertaste", "neu messen"),
+                ("F11", "Vollbild"), ("Esc", "beenden"))
         for key, text in keys:
             tk.Label(footer, text=key, font=(f, 10), fg=TEXT, bg=CARD, padx=8, pady=1,
                      highlightthickness=1, highlightbackground="#C9D3DF").pack(side="left")

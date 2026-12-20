@@ -1,6 +1,6 @@
-"""Altersschätzung für die Demos (app.py und demo.py): Modell laden, Alter und Spanne berechnen.
+"""Altersschätzung für die Demo (demo.py): Modell laden, Alter und Spanne berechnen.
 
-Hier steht alles, was beide Demos gleich machen sollen, damit nichts doppelt im Code ist.
+evaluate.py nutzt age_range von hier, damit die Trefferquote genauso gerechnet wird wie in der Demo.
 """
 from statistics import median
 
@@ -14,21 +14,23 @@ from model import build_model, model_name, predict_age
 from train import MODELS_DIR, get_device
 
 # Modelle, zwischen denen man in der Demo wechseln kann (Tasten 1, 2, 3 ...), der erste ist der
-# Standard. Pro Eintrag: Name, die Modelle als (Architektur, Lernmethode, Run-Name), Val-MAE und
-# mittlerer Fehler ab 60 (minus = zu jung geschätzt), beides aus unseren Auswertungen auf Val
-# (CLAUDE.md, Schritt 4 bis 8). Bei mehreren Modellen nimmt die Demo den Mittelwert.
-# ResNet-50 + EfficientNet-B0 ist am genauesten (4,52 statt 4,62 mit Regression + DEX, bis 29.11.
-# in der Demo) und schneller (ca. 80 statt 110 ms pro Schätzung auf Kardelens Laptop, 29.11.).
+# Standard. Pro Eintrag: Name, die Modelle als (Architektur, Lernmethode, Run-Name), MAE und
+# mittlerer Fehler ab 60 (minus = zu jung geschätzt), beides aus evaluate.py auf dem Testset
+# (11.12., gleiche Zahlen wie im README und auf dem Poster). Bei mehreren Modellen nimmt die
+# Demo den Mittelwert.
+# ResNet-50 + EfficientNet-B0 ist am genauesten (auf Val 4,52 statt 4,62 mit Regression + DEX,
+# bis 29.11. in der Demo) und schneller (ca. 80 statt 110 ms pro Schätzung auf Kardelens
+# Laptop, 29.11.).
 # Zwei verschiedene Architekturen machen verschiedene Fehler, beim Mitteln gleichen die sich aus.
 # Run "webcam_wd" = Einstellung aus Schritt 3, "webcam_wd_lds" = dazu LDS-Gewichte (Schritt 8a).
 CHOICES = [
     ("ResNet-50 + EfficientNet-B0", [("resnet50", "regression", "webcam_wd"),
-                                     ("efficientnet_b0", "regression", "webcam_wd")], 4.52, -4.9),
-    ("ResNet-50, Regression", [("resnet50", "regression", "webcam_wd")], 4.71, -5.5),
-    ("EfficientNet-B0, Regression", [("efficientnet_b0", "regression", "webcam_wd")], 4.72, -4.3),
-    ("ResNet-50, DEX", [("resnet50", "dex", "webcam_wd")], 4.95, -5.9),
-    ("ResNet-50, CORAL", [("resnet50", "coral", "webcam_wd")], 5.07, -3.0),
-    ("ResNet-50, Regression mit LDS", [("resnet50", "regression", "webcam_wd_lds")], 4.89, -4.0),
+                                     ("efficientnet_b0", "regression", "webcam_wd")], 4.43, -5.1),
+    ("ResNet-50, Regression", [("resnet50", "regression", "webcam_wd")], 4.64, -5.4),
+    ("EfficientNet-B0, Regression", [("efficientnet_b0", "regression", "webcam_wd")], 4.63, -4.8),
+    ("ResNet-50, DEX", [("resnet50", "dex", "webcam_wd")], 4.80, -5.0),
+    ("ResNet-50, CORAL", [("resnet50", "coral", "webcam_wd")], 5.10, -2.9),
+    ("ResNet-50, Regression mit LDS", [("resnet50", "regression", "webcam_wd_lds")], 4.77, -4.2),
 ]
 # Altersspanne wächst mit dem Alter, weil das Modell bei Älteren ungenauer ist.
 # Halbbreite pro 10-Jahres-Gruppe des GESCHÄTZTEN Alters, von Hand festgelegt: Spanne 5 Jahre
@@ -113,7 +115,7 @@ def estimate_each(face_bgr, models, choices, device):
 
 
 def describe(choice):
-    """Kurzer Text für die Demos: wie genau das Modell auf unseren Val-Daten war."""
+    """Kurzer Text für die Demo: wie genau das Modell auf unserem Testset war."""
     name, _, mae, bias60 = choice
     return (f"{name}: im Schnitt {mae:.2f} Jahre daneben, Menschen ab 60 im Schnitt "
             f"{-bias60:.1f} Jahre zu jung geschätzt").replace(".", ",")
