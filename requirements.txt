@@ -1,10 +1,6 @@
 numpy
 opencv-python
 mediapipe==0.10.32
-tqdm==4.67.3
 torch
 torchvision
-onnxruntime
-pandas
 matplotlib
-scikit-learn
