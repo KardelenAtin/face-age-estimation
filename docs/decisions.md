@@ -107,10 +107,18 @@ Wir haben pro Modell nur einen Trainingslauf, kleine Unterschiede können also Z
 - **Ergebnis:** Über den Weg der Demo MAE 5,72, direkt auf den UTKFace-Bildern 5,06. Webcam-
   Bilder bleiben schwerer als die Fotos aus dem Datensatz.
 
-### Messphase (19. bis 25.11.)
-- **Entscheidung:** Die Demo misst 5 Sekunden lang, danach steht der Median aller Schätzungen
-  als festes Alter, bis das Gesicht länger als 1 Sekunde weg ist. Leertaste misst neu.
-- **Warum:** Vorher sprang die Zahl ständig, das wirkte unzuverlässig.
+### Messphase und Live-Modus (25.11., geändert am 27.12.)
+- **Entscheidung:** Die Demo misst 3 Sekunden lang, danach steht der Median aller Schätzungen
+  als festes Alter, bis das Gesicht länger als 1 Sekunde weg ist. Leertaste misst neu. Mit dem
+  Umschalter „Messung | Live“ (Taste L) zeigt sie stattdessen laufend den Median der letzten
+  3 Schätzungen.
+- **Warum:** Ohne Messphase sprang die Zahl ständig, das wirkte unzuverlässig. Anfangs wurde
+  5 Sekunden gemessen, das war dem Prof zu lang, er wollte Echtzeit. Der Live-Modus zeigt am
+  Stand auch, warum wir messen.
+- **Ergebnis:** Mit 0,1 statt 0,3 s Pause zwischen den Schätzungen kommen in 3 Sekunden 6 bis 7
+  Schätzungen zusammen (vorher in 5 Sekunden ca. 8 bis 9). Das Kamerabild bleibt bei 30
+  Bildern/s, auch im Live-Modus (Demo-Laptop, Fake-Kamera). Das Spiel geht nur mit fester
+  Messung.
 
 ### Tkinter statt Streamlit (Nov., app.py gelöscht am 11.12.)
 - **Entscheidung:** Nur noch die Fenster-Demo (Tkinter), die Browser-Demo (Streamlit) ist

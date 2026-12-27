@@ -38,9 +38,15 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   mit Spalten Architektur, Modus, Run, Spiegeln, Trefferquote und Breite der Spanne.
 - ONNX-Export (src/export_onnx.py): gestrichen am 25.11. Die Demo läuft mit PyTorch flüssig
   (29,5 Bilder/s, Modell im eigenen Thread, nach der Messphase rechnet es nicht mehr).
-- [ ] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne. Messphase seit
-  25.11. auf main (PR #26). Stand siehe "Demo" unten. src/predict.py und demo.py (seit 8.12.
-  wieder) bei Kardelen (siehe Aufteilung). app.py gelöscht am 11.12., siehe "Demo" unten.
+  onnxruntime ist seit 27.12. nicht mehr in requirements.txt (PR #46, zusammen mit pandas,
+  scikit-learn und tqdm, die auch nirgends importiert wurden, CI war grün).
+- [x] Demo mit Webcam, Alter (nach Messphase fest) und Altersspanne, fertig für die KI-CON.
+  Messphase seit 25.11. auf main (PR #26), seit 27.12. 3 s statt 5 s und dazu ein Live-Modus
+  (PR #45, Feedback vom Prof: 5 s bis zum Alter zu lang, er wollte Echtzeit). PR #45 hat auch
+  Vipusinys tests/test_basics.py geändert (Messphasen-Test unabhängig von MEASURE_SECONDS,
+  2 Tests für LiveEstimate), ihr Bescheid geben. Stand siehe "Demo" unten. src/predict.py und
+  demo.py (seit 8.12. wieder) bei Kardelen (siehe Aufteilung). app.py gelöscht am 11.12.
+  Aufgeräumt am 27.12.: alle gemergten Branches gelöscht, auf GitHub gibt es nur noch main.
 - [x] Neues Aussehen von demo.py (Kardelen, 8.12., PR #40, von Vipusiny geprüft und gemergt):
   nach der Skizze https://claude.ai/artifact/HHm67gCdDooDt3vJDaz84E (privat,
   Kardelen teilt sie). Kamera links mit dem Spiel darunter, rechts Ergebnis und
@@ -75,11 +81,15 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
   torch als CPU-Version installieren. Training, Auswertung und Webcam gehen in der CI nicht,
   weil Daten und Checkpoints nicht im Repo liegen. Tests in tests/test_basics.py.
   Seit 25.11. auch Tests für die Messphase (Measurement, Zeit von Hand übergeben), CORAL und
-  alle Architekturen mit allen Lernmethoden (28 Tests seit PR #38, auch LDS, group_stats und age_adjusted, lokal ca. 2 s).
+  alle Architekturen mit allen Lernmethoden (30 Tests seit PR #45, auch LDS, group_stats,
+  age_adjusted und LiveEstimate, lokal ca. 3 s).
 - Grad-CAM (Kardelen): am 17.11. ausprobiert (Skript und Schalter in demo.py) und bewusst
   weggelassen, die Heatmap war auf Webcam-Bildern nicht überzeugend. Nicht wieder einbauen,
   außer wir entscheiden das gemeinsam neu.
 - [ ] Prototyp und Poster (A1) vorstellen und Poster digital einreichen (Termine siehe unten)
+  Stand 27.12.: Prototyp am 21.12. vorgestellt. Poster schon auf Moodle eingereicht, wegen
+  der kürzeren Messphase wieder zurückgezogen. Im Poster steht jetzt "Alter – mit Spanne,
+  nach 3 s" (27.12.). Neu als PDF exportieren und bis 31.12., 23:59 Uhr wieder hochladen.
   Poster-Ideen (Kardelen, 9.12., aus Fotos von 4 Postern des letzten Semesters im ZDD, die
   Fotos liegen bei Kardelen im OneDrive, nicht im Repo): alle im Querformat (die Rahmen an der
   Wand sind quer), meist 3 Spalten mit Karten, oben ein farbiger Balken mit Titel, Namen, Kurs,
@@ -98,8 +108,9 @@ Checkliste (nach jedem abgeschlossenen Schritt aktualisieren und mit committen):
 - [ ] Mini-Paper (4 Seiten) als Pull-Request (Termin siehe unten)
 
 Termine:
-- bis 22.12.2026: Prototyp und Poster vorstellen (in Präsenz im Praktikum)
-- bis 31.12.2026, 23:59 Uhr: Poster digital einreichen (Moodle)
+- bis 22.12.2026: Prototyp und Poster vorstellen (in Präsenz im Praktikum), erledigt 21.12.
+- bis 31.12.2026, 23:59 Uhr: Poster digital einreichen (Moodle), noch einmal hochladen (siehe
+  Checkliste)
 - 11.01.2027, 11 bis 14 Uhr: Poster Session im ZDD, Prüfungsleistung (Aufbau ab 9 Uhr)
 - Ende Februar (Termin nach Vereinbarung): mündliche Prüfung zu den Inhalten der Vorlesung,
   Prüfungsleistung
@@ -155,7 +166,7 @@ Entscheidungen, die schon feststehen:
   (Epoche 19), DEX 5,12 Jahre (vor Epoche 10, danach Überanpassung). Zum Vergleich: immer den
   Median 29 schätzen ergibt 14,86 Jahre. Checkpoints in models/, Verlauf in ~/logs/training_clean.log.
 
-Demo (Stand 11.12.2026):
+Demo (Stand 27.12.2026):
 - Nur noch eine Oberfläche: demo.py (Tkinter-Fenster). Entschieden 11.12. (Vipusiny, Vorschlag
   Kardelen 29.11.): app.py (Streamlit im Browser) gelöscht, zusammen mit .streamlit/ und
   streamlit in requirements.txt. Grund: app.py hatte weder Modellwechsel noch Spiel und
@@ -169,10 +180,12 @@ Demo (Stand 11.12.2026):
   (4,62, seit 22.11.), mit den ersten Läufen 4,78. Alle wählbaren Modelle stehen in CHOICES,
   der erste ist der Standard. demo.py kann seit 8.12. wechseln (Tasten 1 bis 6).
   Gleiche Vorverarbeitung wie im Training (make_transform in src/dataset.py), Messphase (siehe
-  unten), Modell alle 0,3 s.
+  unten), 0,1 s Pause zwischen zwei Schätzungen (MODEL_EVERY, bis 27.12. 0,3 s).
 - demo.py rechnet die Modelle in einem eigenen Thread, damit das Kamerabild nicht stockt. Mit
   einer Fake-Kamera (30 Bilder/s) gemessen: 29,5 Bilder/s, längste Pause 49 ms, auch mit
-  beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU).
+  beiden Modellen (ca. 0,3 bis 0,4 s pro Schätzung auf Kardelens CPU). Nachgemessen am 27.12.
+  mit allen 6 Modellen (5 Netze, zusammen ca. 0,4 s pro Runde, wenn die Kamera läuft):
+  ca. 29 Bilder/s, längste Pause ca. 50 bis 65 ms, im Live-Modus genauso.
 - Zuschnitt fürs Modell mit 5 % Rand: an 200 Val-Bildern getestet, größere Ränder sind deutlich
   schlechter (20 % Rand: MAE 8,19 statt 5,77). Über den Demoweg ist der MAE 5,72, direkt auf
   den UTKFace-Bildern 5,06. Der grüne Rahmen ist nur fürs Anzeigen nach oben erweitert.
@@ -185,12 +198,22 @@ Demo (Stand 11.12.2026):
   ungenau) und eine feste Spanne von 5 Jahren (46 % Treffer). evaluate.py muss für die
   Trefferquote auf dem Testset genauso rechnen.
 - Messphase (Idee Vipusiny 19.11., umgesetzt von Kardelen, seit 25.11. auf main, PR #26):
-  vorher sprang das Alter ständig (Median der letzten 7 Schätzungen). Jetzt wird 5 s gemessen
-  ("Wird gemessen ..." mit Balken), danach steht der Median aller Schätzungen als festes Alter,
-  bis das Gesicht länger als 1 s weg ist. Leertaste: neu messen. MEASURE_SECONDS,
-  FACE_LOST_SECONDS und die Klasse Measurement in src/predict.py, damals für demo.py und app.py
-  gemeinsam. demo.py mit Webcam getestet. PR #26 wurde ohne Review gemergt: Vipusiny
-  schaut ihn nachträglich durch.
+  vorher sprang das Alter ständig (Median der letzten 7 Schätzungen). Jetzt wird 3 s gemessen
+  (bis 27.12. 5 s, siehe unten) ("Wird gemessen ..." mit Balken), danach steht der Median aller
+  Schätzungen als festes Alter, bis das Gesicht länger als 1 s weg ist. Leertaste: neu messen.
+  MEASURE_SECONDS, FACE_LOST_SECONDS und die Klasse Measurement in src/predict.py, damals für
+  demo.py und app.py gemeinsam. demo.py mit Webcam getestet. PR #26 wurde ohne Review gemergt:
+  Vipusiny schaut ihn nachträglich durch.
+- 3 s und Live-Modus (Kardelen, 27.12., PR #45): Der Prof fand die 5 s bis zum Alter zu lang
+  und wollte Echtzeit. Ganz ohne Messphase springt die Zahl wieder, darum beides: 3 s Messung
+  als Standard, dazu der Umschalter "Messung | Live" oben in der Ergebnis-Karte (Taste L). Im
+  Live-Modus steht in Rot "LIVE-SCHÄTZUNG", gezeigt wird der Median der letzten 3 Schätzungen
+  (LIVE_WINDOW, Klasse LiveEstimate in src/predict.py), die Modelle rechnen dann ohne Ende.
+  Das Spiel geht nur mit fester Messung. Oben rechts steht jetzt "Kamera an" statt "Live".
+  Mit 0,1 s Pause kommen in 3 s 6 bis 7 Schätzungen zusammen (mit 0,3 s nur 4 bis 5, vorher in
+  5 s ca. 8 bis 9). Die Live-Zahl reagiert nach ca. 1,5 s auf ein neues Gesicht. Gemessen mit
+  Fake-Kamera auf Kardelens Laptop, mit Webcam ausprobiert. Am Stand erklären: im Live-Modus
+  sieht man, wie die Zahl springt, darum messen wir 3 s.
 - Warum Tkinter: Auf Kardelens Laptop (Windows ARM, Python emuliert) ruckelt app.py, das
   OpenCV-Fenster (webcam_face_demo.py) und demo.py laufen flüssig. Gemessen pro Bild:
   Gesichtserkennung 3 ms, JPEG 1 ms, Modell 54 ms. Die Bremse ist also die Übertragung von
@@ -465,7 +488,8 @@ Zeitplan (Vorschlag 21.11., Daten gemeinsam anpassen):
    formulieren. Geschlecht altersbereinigt fast gleich (Frauen 4,52, Männer 4,44).
    ms pro Bild auf der Mac-CPU: ResNet 21, EfficientNet 117 (langsamer als ResNet, auf
    Kardelens Laptop dagegen doppelt so schnell), Kombi 140.
-6. ca. 15.-21.12.: Poster zusammen. 22.12.: Vorstellung.
+6. [x] ca. 15.-21.12.: Poster zusammen. Vorstellung am 21.12. erledigt. Danach (27.12.):
+   Messphase 3 s und Live-Modus (PR #45), Poster angepasst, Repo aufgeräumt (PR #46).
 Regeln dafür:
 - Fairer Vergleich: gleicher Split, gleicher Seed, gleiche Auswertung, pro Lauf nur eine Änderung.
 - Modelle auf den Validierungsdaten vergleichen, das Testset nur für die Endzahlen nutzen.
