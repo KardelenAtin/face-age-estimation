@@ -2,7 +2,8 @@
 dazu alle Modelle im Vergleich und das Mitmach-Spiel "Du gegen die KI".
 
 Start: python demo.py   (Modell wechseln: Tasten 1, 2, 3 ..., neu messen: Leertaste,
-Vollbild an/aus: F11, Beenden: Esc)
+Live-Modus an/aus: L, Vollbild an/aus: F11, Beenden: Esc)
+Normal wird 3 s gemessen, dann steht das Alter fest. Im Live-Modus ändert es sich mit jedem Bild.
 Braucht die Checkpoints aus CHOICES in src/predict.py, z. B. models/regression_webcam_wd_best.pt
 (vom Server herunterladen, nicht über GitHub). Modelle ohne Checkpoint fehlen in der Auswahl.
 Tkinter statt Streamlit, weil das Kamerabild im Browser auf Kardelens Laptop geruckelt hat.
@@ -26,8 +27,9 @@ from webcam_face_demo import crop_face, make_detector
 
 # die Dateien in src/ importieren sich gegenseitig ohne Paketnamen, darum src/ in den Suchpfad
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from predict import (CHOICES, CROP_MARGIN, FOREHEAD, MODEL_EVERY, Measurement,  # noqa: E402
-                     available_choices, checkpoint_path, describe, estimate_each, load_models)
+from predict import (CHOICES, CROP_MARGIN, FOREHEAD, MODEL_EVERY, LiveEstimate,  # noqa: E402
+                     Measurement, available_choices, checkpoint_path, describe, estimate_each,
+                     load_models)
 
 SCORE_FILE = Path(__file__).resolve().parent / "spielstand.csv"
 
@@ -35,6 +37,7 @@ SCORE_FILE = Path(__file__).resolve().parent / "spielstand.csv"
 BG, CARD, BORDER, TEXT, MUTED = "#F3F5F8", "#FFFFFF", "#E3E8EF", "#14304F", "#5B6F85"
 GREEN, TRACK, SELECTED = "#1F9D6B", "#E8EDF3", "#EAF2FB"
 NAVY, NAVY2, LIGHT = "#14304F", "#1C3D63", "#B9C7D8"
+RED = "#D64545"  # Live-Modus, Rot wie "Live" im Fernsehen
 BOX_COLOR = (107, 157, 31)  # das Grün in BGR, weil OpenCV in BGR rechnet
 # feste Farbe pro Modell, die gleichen wie in den Poster-Diagrammen (src/plot_groups.py)
 MODEL_COLORS = {
@@ -79,6 +82,9 @@ class AgeDemo:
         # eine Messphase pro Modell, alle laufen gleichzeitig auf denselben Bildern. So steht nach
         # der Messung für jedes Modell ein Ergebnis fest und man kann ohne neues Messen wechseln.
         self.measurements = [Measurement() for _ in choices]
+        # Live-Modus (Taste L oder Umschalter): statt fester Messung ändert sich das Alter laufend
+        self.live = False
+        self.live_estimates = [LiveEstimate() for _ in choices]
         self.last_ms = None  # Rechenzeit der letzten Schätzung (alle Modelle zusammen)
         self.running = True
         self.after_id = None  # nächster geplanter Aufruf von update_frame
@@ -118,7 +124,7 @@ class AgeDemo:
                  bg=BG).pack(anchor="w")
         tk.Label(titles, text="Ein Gesicht. Mehrere KI-Modelle. Wer liegt am nächsten dran?",
                  font=(f, 13), fg=MUTED, bg=BG).pack(anchor="w")
-        tk.Label(header, text="●  Live · Bilder werden nicht gespeichert", font=(f, 10),
+        tk.Label(header, text="●  Kamera an · Bilder werden nicht gespeichert", font=(f, 10),
                  fg=MUTED, bg=CARD, padx=12, pady=6, highlightthickness=1,
                  highlightbackground=BORDER).pack(side="right", anchor="s")
 
@@ -152,8 +158,11 @@ class AgeDemo:
         f = self.font
         card = self.card(parent)
         card.pack(fill="x")
-        self.title_label = tk.Label(card, font=(f, 11, "bold"), fg=MUTED, bg=CARD)
-        self.title_label.pack(anchor="w")
+        head = tk.Frame(card, bg=CARD)
+        head.pack(fill="x")
+        self.title_label = tk.Label(head, font=(f, 11, "bold"), fg=MUTED, bg=CARD)
+        self.title_label.pack(side="left")
+        self.build_mode_switch(head).pack(side="right")
         age_row = tk.Frame(card, bg=CARD)
         age_row.pack(anchor="w")
         self.age_label = tk.Label(age_row, font=(f, 64, "bold"), fg=TEXT, bg=CARD)
@@ -175,6 +184,26 @@ class AgeDemo:
                                  font=(f, 9), tags="scale")
         self.model_line = tk.Label(card, font=(f, 11), fg=MUTED, bg=CARD)
         self.model_line.pack(anchor="w", pady=(8, 0))
+
+    def build_mode_switch(self, parent):
+        """Umschalter "Messung | Live": zwei Felder nebeneinander, das gewählte ist ausgefüllt."""
+        switch = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground="#C9D3DF")
+        self.mode_labels = {}
+        for live, text in ((False, "Messung"), (True, "●  Live")):
+            label = tk.Label(switch, text=text, font=(self.font, 10, "bold"), padx=12, pady=3,
+                             cursor="hand2")
+            label.pack(side="left")
+            label.bind("<Button-1>", lambda event, live=live: self.set_live(live))
+            self.mode_labels[live] = label
+        self.show_mode()
+        return switch
+
+    def show_mode(self):
+        for live, label in self.mode_labels.items():
+            if live == self.live:
+                label.configure(fg="white", bg=RED if live else NAVY)
+            else:
+                label.configure(fg=MUTED, bg=CARD)
 
     def build_models(self, parent):
         f = self.font
@@ -250,7 +279,7 @@ class AgeDemo:
         footer = tk.Frame(self.root, bg=BG)
         footer.pack(side="bottom", fill="x", padx=40, pady=(0, 16))
         keys = ((f"1–{len(self.choices)}", "Modell wechseln"), ("Leertaste", "neu messen"),
-                ("F11", "Vollbild"), ("Esc", "beenden"))
+                ("L", "Live an/aus"), ("F11", "Vollbild"), ("Esc", "beenden"))
         for key, text in keys:
             tk.Label(footer, text=key, font=(f, 10), fg=TEXT, bg=CARD, padx=8, pady=1,
                      highlightthickness=1, highlightbackground="#C9D3DF").pack(side="left")
@@ -265,18 +294,21 @@ class AgeDemo:
 
     def model_loop(self):
         """Läuft im eigenen Thread: schätzt während der Messphase alle MODEL_EVERY Sekunden
-        das Alter mit allen Modellen. Ist die Messung fertig, rechnen die Modelle nicht weiter."""
+        das Alter mit allen Modellen. Ist die Messung fertig, rechnen die Modelle nicht weiter.
+        Im Live-Modus rechnen sie ohne Ende, solange ein Gesicht da ist."""
         while self.running:
             with self.lock:
+                live = self.live
                 # alle Messungen starten und enden gleichzeitig, darum reicht es, eine zu fragen
-                face = self.latest_face if self.measurements[0].measuring() else None
+                face = self.latest_face if live or self.measurements[0].measuring() else None
             if face is not None:
                 start = time.perf_counter()
                 results = estimate_each(face, self.models, self.choices, self.device)
                 ms = (time.perf_counter() - start) * 1000
                 with self.lock:
-                    for measurement, (_, age) in zip(self.measurements, results):
-                        measurement.add(age)
+                    targets = self.live_estimates if live else self.measurements
+                    for target, (_, age) in zip(targets, results):
+                        target.add(age)
                     self.last_ms = ms
             time.sleep(MODEL_EVERY)
 
@@ -317,19 +349,29 @@ class AgeDemo:
         now = time.perf_counter()  # gleiche Zeit für alle Messungen, damit sie gleich laufen
         with self.lock:
             self.latest_face = face
-            progresses = [m.update(face is not None, now) for m in self.measurements]
-            results = [m.result for m in self.measurements]
+            if self.live:
+                for estimate in self.live_estimates:
+                    estimate.update(face is not None, now)
+                results = [e.result for e in self.live_estimates]
+                progress = 0.0  # im Live-Modus gibt es keine Messphase
+            else:
+                progresses = [m.update(face is not None, now) for m in self.measurements]
+                results = [m.result for m in self.measurements]
+                progress = progresses[self.index]
             measuring = self.measurements[self.index].measuring()
             ms = self.last_ms
-        result, progress = results[self.index], progresses[self.index]
+        result = results[self.index]
         self.show_models(results, ms)
         if result:
             self.show_result(*result)
+        elif self.live and face is not None:
+            self.show_message("Live", "Erste Schätzung kommt gleich ...")
         elif measuring:
             self.show_progress(progress)
         else:
             self.show_message("Kein Gesicht erkannt", "Bitte direkt in die Kamera schauen.")
-        self.ki_value.configure(text=str(result[0]) if result else "-")
+        # das Spiel braucht ein festes Alter, darum im Live-Modus kein Wert
+        self.ki_value.configure(text=str(result[0]) if result and not self.live else "-")
         self.ki_title.configure(text=f"KI (Modell {self.index + 1})")
 
         self.show_frame(frame)
@@ -350,7 +392,10 @@ class AgeDemo:
     # ---------- Anzeige ----------
 
     def show_result(self, age, low, high):
-        self.title_label.configure(text="GESCHÄTZTES ALTER")
+        if self.live:
+            self.title_label.configure(text="●  LIVE-SCHÄTZUNG", fg=RED)
+        else:
+            self.title_label.configure(text="GESCHÄTZTES ALTER", fg=MUTED)
         self.age_label.configure(text=str(age))
         self.unit_label.configure(text="Jahre")
         self.text_label.configure(text=f"wahrscheinlich zwischen {low} und {high} Jahren")
@@ -364,7 +409,7 @@ class AgeDemo:
         self.bar.coords(self.bar_fill, 0, 0, self.bar_w * progress, self.bar_h)
 
     def show_message(self, title, text):
-        self.title_label.configure(text=title.upper())
+        self.title_label.configure(text=title.upper(), fg=MUTED)
         self.age_label.configure(text=" ")  # Leerzeichen, damit die Karte gleich hoch bleibt
         self.unit_label.configure(text="")
         self.text_label.configure(text=text)
@@ -447,11 +492,30 @@ class AgeDemo:
             self.index = row
 
     def restart_measurement(self, event=None):
-        if self.typing():
-            return
+        """Leertaste: neu messen (im Live-Modus: alte Schätzungen vergessen)."""
+        if not self.typing():
+            self.restart_all()
+
+    def restart_all(self):
         with self.lock:
             for measurement in self.measurements:
                 measurement.restart()
+            self.live_estimates = [LiveEstimate() for _ in self.choices]
+
+    def toggle_live(self, event=None):
+        """Taste L: zwischen Messung und Live-Modus wechseln."""
+        if not self.typing():
+            self.set_live(not self.live)
+
+    def set_live(self, live):
+        """Messung oder Live-Modus. Beim Wechsel fängt beides von vorn an, damit keine alten
+        Schätzungen stehen bleiben."""
+        if live == self.live:
+            return
+        with self.lock:
+            self.live = live
+        self.restart_all()
+        self.show_mode()
 
     # ---------- Mitmach-Spiel ----------
 
@@ -481,6 +545,10 @@ class AgeDemo:
 
     def play(self, event=None):
         """Knopf "Auswerten": Tipp und KI mit dem echten Alter vergleichen und Punkt vergeben."""
+        if self.live:
+            self.verdict_label.configure(text="Das Spiel braucht ein festes Alter: oben auf "
+                                              "„Messung“ umschalten (Taste L).")
+            return
         with self.lock:
             results = [m.result for m in self.measurements]
         if results[self.index] is None:
@@ -559,6 +627,8 @@ def main():
     root.bind("<F11>", demo.toggle_fullscreen)
     root.bind("<Escape>", demo.close)
     root.bind("<space>", demo.restart_measurement)
+    root.bind("l", demo.toggle_live)
+    root.bind("L", demo.toggle_live)  # mit Feststelltaste
     root.protocol("WM_DELETE_WINDOW", demo.close)
     root.mainloop()
 

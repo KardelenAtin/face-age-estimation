@@ -130,7 +130,8 @@ python src/plot_groups.py --split test --models \
 # Webcam-Test (nur Gesichtserkennung, beenden mit q)
 python webcam_face_demo.py
 
-# Live-Demo als Fenster (Modell wechseln: 1 bis 6, neu messen: Leertaste, Vollbild: F11, beenden: Esc)
+# Live-Demo als Fenster (Modell wechseln: 1 bis 6, neu messen: Leertaste, Live an/aus: L,
+# Vollbild: F11, beenden: Esc)
 python demo.py
 ```
 
@@ -142,6 +143,10 @@ efficientnet_b0`), beide trainiert mit `--mode regression --augment webcam --wei
 den Tasten 1 bis 6 oder per Klick zwischen den Modellen, nach der Messung stehen die Schätzungen
 aller Modelle als Punkte auf einem Zahlenstrahl nebeneinander. Modelle ohne Checkpoint in
 `models/` fehlen in der Auswahl.
+
+Normal misst die Demo 3 Sekunden lang, danach steht der Median aller Schätzungen als festes
+Alter. Mit dem Umschalter „Messung | Live“ (oder Taste L) zeigt sie stattdessen laufend den
+Median der letzten 3 Schätzungen, das Alter reagiert dann sofort, schwankt aber mehr.
 
 Mitmach-Spiel in `demo.py`: Besucher tippen ihren Tipp und das echte Alter ein, die Demo
 vergleicht beides mit der Schätzung des gewählten Modells und zählt den Spielstand. Jede Runde

@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from dataset import IMG_SIZE, make_split, make_transform, parse_name  # noqa: E402
 from model import (ARCHS, MODES, NUM_CLASSES, age_targets, build_model,  # noqa: E402
                    coral_loss, init_coral_bias, predict_age)
-from predict import FACE_LOST_SECONDS, MEASURE_SECONDS, Measurement, age_range  # noqa: E402
+from predict import (FACE_LOST_SECONDS, LIVE_WINDOW, MEASURE_SECONDS,  # noqa: E402
+                     LiveEstimate, Measurement, age_range)
 from train import lds_weights  # noqa: E402
 from evaluate import age_adjusted, group_stats  # noqa: E402
 
@@ -125,12 +126,13 @@ class TestMeasurement(unittest.TestCase):
     """Messphase der Demo. Die Zeit wird von Hand übergeben, darum ohne Warten."""
 
     def measure(self, ages):
-        """Gesicht ab t = 0, pro Sekunde eine Schätzung, bis die Messphase vorbei ist."""
+        """Gesicht ab t = 0, die Schätzungen gleichmäßig verteilt, bis die Messphase vorbei ist.
+        So kommen alle in die Messung, egal wie lang MEASURE_SECONDS ist."""
         m = Measurement()
         m.update(True, 0.0)
-        for t, age in enumerate(ages):
+        for i, age in enumerate(ages):
             m.add(age)
-            m.update(True, float(t))
+            m.update(True, i * MEASURE_SECONDS / len(ages))
         m.update(True, MEASURE_SECONDS)
         return m
 
@@ -184,6 +186,25 @@ class TestMeasurement(unittest.TestCase):
         m.update(True, MEASURE_SECONDS + 1)
         self.assertTrue(m.measuring())
         self.assertIsNone(m.result)
+
+
+class TestLiveEstimate(unittest.TestCase):
+    """Live-Modus der Demo: Median der letzten LIVE_WINDOW Schätzungen."""
+
+    def test_nur_die_letzten_zaehlen(self):
+        live = LiveEstimate()
+        for age in [70] + [30] * LIVE_WINDOW:  # 70 ist schon herausgefallen
+            live.add(age)
+        self.assertEqual(live.result, (30, *age_range(30)))
+
+    def test_lange_weg_vergisst_alles(self):
+        live = LiveEstimate()
+        live.update(True, 0.0)
+        live.add(30)
+        live.update(False, FACE_LOST_SECONDS / 2)  # kurz weggedreht
+        self.assertIsNotNone(live.result)
+        live.update(False, FACE_LOST_SECONDS + 0.1)
+        self.assertIsNone(live.result)
 
 
 class TestAgeRange(unittest.TestCase):
