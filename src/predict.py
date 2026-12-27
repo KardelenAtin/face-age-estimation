@@ -2,6 +2,7 @@
 
 evaluate.py nutzt age_range von hier, damit die Trefferquote genauso gerechnet wird wie in der Demo.
 """
+from collections import deque
 from statistics import median
 
 import cv2
@@ -48,13 +49,19 @@ HALFWIDTH = [2.5, 3.5, 4.0, 5.0, 6.0, 7.0, 7.5, 7.5, 7.5]
 CROP_MARGIN = 0.05
 # MediaPipe-Box endet an den Augenbrauen, der Rahmen wird nur fürs Anzeigen nach oben erweitert
 FOREHEAD = 0.35
-# Modell nur alle 0,3 s rechnen lassen, öfter ändert sich das Alter sowieso nicht
-MODEL_EVERY = 0.3
+# Pause zwischen zwei Schätzungen (bis 27.12. 0,3 s). Mit 0,1 s kommen in die 3 s Messphase
+# 6 bis 7 Schätzungen statt 4 bis 5, das Kamerabild bleibt trotzdem bei 30 Bildern/s
+# (Kardelens Laptop, Fake-Kamera, alle 6 Modelle brauchen zusammen ca. 0,4 s)
+MODEL_EVERY = 0.1
 # Messphase (Idee von Vipusiny, vorher sprang die Zahl ständig): so lange wird geschätzt,
-# danach bleibt der Median aller Schätzungen als festes Alter stehen
-MEASURE_SECONDS = 5.0
+# danach bleibt der Median aller Schätzungen als festes Alter stehen. Bis 27.12. waren es 5 s,
+# das war dem Prof zu lang.
+MEASURE_SECONDS = 3.0
 # so lange darf das Gesicht weg sein, bevor für die nächste Person neu gemessen wird
 FACE_LOST_SECONDS = 1.0
+# Live-Modus (Taste L): Median der letzten 3 Schätzungen, damit nicht jeder einzelne Ausreißer
+# durchschlägt. Das Alter reagiert so nach ca. 1,5 s auf ein neues Gesicht (Fake-Kamera).
+LIVE_WINDOW = 3
 
 TRANSFORM = make_transform(train=False)
 
@@ -129,6 +136,13 @@ def age_range(age):
     return low, high
 
 
+def summarize(ages):
+    """(alter, untere, obere Grenze) aus mehreren Schätzungen. Median: einzelne Ausreißer
+    ziehen ihn kaum mit."""
+    age = median(ages)
+    return (round(age), *age_range(age))
+
+
 class Measurement:
     """Messphase für die Demos: erst MEASURE_SECONDS lang Schätzungen sammeln, dann steht das
     Alter fest, bis das Gesicht länger als FACE_LOST_SECONDS weg ist."""
@@ -159,10 +173,30 @@ class Measurement:
         elif now - self.last_face > FACE_LOST_SECONDS:
             self.restart()  # Person ist weg, die nächste wird neu gemessen
         if self.measuring() and now - self.start >= MEASURE_SECONDS and self.ages:
-            # Median: einzelne Ausreißer in der Messphase ziehen ihn kaum mit
-            age = median(self.ages)
-            self.result = (round(age), *age_range(age))
+            self.result = summarize(self.ages)
             self.start = None
         if not self.measuring():
             return 0.0 if self.result is None else 1.0
         return min((now - self.start) / MEASURE_SECONDS, 1.0)
+
+
+class LiveEstimate:
+    """Live-Modus für die Demo: das Alter ändert sich mit jeder neuen Schätzung (Median der
+    letzten LIVE_WINDOW). Ist das Gesicht länger als FACE_LOST_SECONDS weg, wird alles vergessen."""
+
+    def __init__(self):
+        self.ages = deque(maxlen=LIVE_WINDOW)  # ältere Schätzungen fallen von selbst heraus
+        self.result = None  # (alter, untere, obere Grenze) wie bei Measurement
+        self.last_face = 0.0
+
+    def add(self, age):
+        self.ages.append(age)
+        self.result = summarize(self.ages)
+
+    def update(self, face_found, now):
+        """Einmal pro Kamerabild aufrufen."""
+        if face_found:
+            self.last_face = now
+        elif now - self.last_face > FACE_LOST_SECONDS:
+            self.ages.clear()
+            self.result = None
